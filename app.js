@@ -111,9 +111,16 @@ function drawCard() {
   const r = rec.card[key] || { n: 0, w: 0 };
   const masked = localStorage.getItem("kw.mask") === "1";
   const first = cardState.i === 0, last = cardState.i === b.sentences.length - 1;
-  const done = rec.card[key] ? "　已背" : "";
+  const done = rec.card[key] ? '<span class="tag ok">已背</span>' : "";
+  const ni = blockIdx(b.id) + 1;
   $("#view").innerHTML =
-    '<div class="mini"><span data-act="back">‹ 返回</span><span>' + esc(b.title) + "　" + (cardState.i + 1) + "/" + b.sentences.length + done + "</span></div>" +
+    '<div class="mini"><span data-act="back">‹ 返回</span>' +
+      '<span class="mid">' + esc(b.title) + "　" + (cardState.i + 1) + "/" + b.sentences.length + done + "</span>" +
+      (ni < BLOCKS.length ? '<span data-act="blk" data-d="1">下一组 ›</span>' : "<span></span>") + "</div>" +
+    '<div class="dots">' + b.sentences.map(function (x, ix) {
+      const on = ix === cardState.i, dn = rec.card[b.id + "#" + ix];
+      return '<i data-act="jump" data-i="' + ix + '" class="' + (on ? "on " : "") + (dn ? "done" : "") + '"></i>';
+    }).join("") + "</div>" +
     '<div class="card"><div class="en">' + enHTML(s.en, masked) + "</div>" +
     '<div class="zh hidden">' + esc(s.zh) + "</div>" +
     (s.tips ? '<div class="tips">' + esc(s.tips) + "</div>" : "") + "</div>" +
@@ -128,9 +135,31 @@ function stepCard(d) {
   if (!cardState) return;
   const b = blockById(cardState.id);
   const i = cardState.i + d;
-  if (i < 0 || i >= b.sentences.length) return;
+  if (i < 0) return toast("已经是这一组的第一句");
+  if (i >= b.sentences.length) return toast("已经是这一组的最后一句");
   cardState.i = i;
   drawCard();
+}
+function blockIdx(id) { return BLOCKS.map(b => b.id).indexOf(id); }
+function goBlock(d) {
+  if (!cardState) return;
+  const j = blockIdx(cardState.id) + d;
+  if (j < 0) return toast("已经是第一组了");
+  if (j >= BLOCKS.length) return toast("已经是最后一组了");
+  openCard(BLOCKS[j].id);
+}
+function showDone() {
+  const b = blockById(cardState.id);
+  cardState.done = true;
+  const j = blockIdx(b.id) + 1;
+  const next = j < BLOCKS.length ? BLOCKS[j] : null;
+  $("#view").innerHTML =
+    '<div class="mini"><span data-act="back">‹ 返回</span><span class="mid">' + esc(b.title) + "　" + b.sentences.length + "/" + b.sentences.length + '</span><span></span></div>' +
+    '<div class="card"><div class="en" style="font-size:19px;line-height:1.7">这一组 ' + b.sentences.length + ' 句都过了一轮</div>' +
+    '<div class="tips">想再看一遍点「再来一轮」；想接着往后翻，直接进下一组。</div></div>' +
+    '<div class="row"><button class="btn" data-act="restart">再来一轮</button>' +
+    (next ? '<button class="btn primary" data-act="blk" data-d="1">下一组：' + esc(next.title) + "</button>" : '<button class="btn primary" data-act="back">回到列表</button>') + "</div>" +
+    '<div class="row small"><button class="btn" data-act="back">回列表</button></div>';
 }
 function listBlock() {
   const b = blockById(cardState.id);
@@ -158,8 +187,7 @@ function nextCard() {
   if (cardState.queue && cardState.queue.length) { cardState.i = cardState.queue.shift(); return drawCard(); }
   if (cardState.i < b.sentences.length - 1) { cardState.i += 1; return drawCard(); }
   saveRec();
-  toast("这一组背完了");
-  cardState = null; renderBack();
+  showDone();
 }
 function logSession(n) {
   const d = today(), last = rec.sess[rec.sess.length - 1];
@@ -343,7 +371,7 @@ function saveRecLocalOnly() { writeJSON(recKey(), rec); }
 function showSheet(html) { const s = $("#sheet"); $(".sheet-body", s).innerHTML = html; s.classList.remove("hidden"); }
 function closeSheet() { $("#sheet").classList.add("hidden"); }
 function refresh() {
-  if (tab === "back") (cardState ? drawCard() : renderBack());
+  if (tab === "back") (cardState ? (cardState.done ? showDone() : drawCard()) : renderBack());
   else if (tab === "papers") renderPapers();
   else if (tab === "words") renderWords();
   else renderMe();
@@ -363,6 +391,8 @@ document.addEventListener("click", e => {
   if (a === "open") return openCard(t.dataset.id);
   if (a === "back") { cardState = null; return renderBack(); }
   if (a === "nav") { return stepCard(+t.dataset.d); }
+  if (a === "blk") { return goBlock(+t.dataset.d); }
+  if (a === "restart") { cardState.done = false; cardState.i = 0; cardState.queue = null; return drawCard(); }
   if (a === "all") { return listBlock(); }
   if (a === "jump") { cardState.i = +t.dataset.i; closeSheet(); return drawCard(); }
   if (a === "zh") { $(".zh").classList.toggle("hidden"); return; }

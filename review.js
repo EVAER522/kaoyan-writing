@@ -193,7 +193,7 @@
       var r = st.r;
       var ok = r.plans.filter(function (o, i) { return o.pick && st.sel.p[i]; }).length +
         r.meas.filter(function (o, i) { return o.pick && st.sel.m[i]; }).length;
-      rec.paper["rv" + r.y + r.ex] = { n: 1, ok: ok, total: 3 + meas.filter(function (o) { return o.pick; }).length, ts: Date.now() };
+      rec.paper["rv" + r.y + r.ex] = { n: 1, ok: ok, total: 3 + r.meas.filter(function (o) { return o.pick; }).length, ts: Date.now() };
       saveRec();
       if ((localStorage.getItem("kw.papermode") || "") === "rv" && window.renderPapers) window.renderPapers();
       return draw();

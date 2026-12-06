@@ -110,14 +110,39 @@ function drawCard() {
   const key = b.id + "#" + cardState.i;
   const r = rec.card[key] || { n: 0, w: 0 };
   const masked = localStorage.getItem("kw.mask") === "1";
+  const first = cardState.i === 0, last = cardState.i === b.sentences.length - 1;
+  const done = rec.card[key] ? "　已背" : "";
   $("#view").innerHTML =
-    '<div class="mini"><span data-act="back">‹ 返回</span><span>' + esc(b.title) + "　" + (cardState.i + 1) + "/" + b.sentences.length + "</span></div>" +
+    '<div class="mini"><span data-act="back">‹ 返回</span><span>' + esc(b.title) + "　" + (cardState.i + 1) + "/" + b.sentences.length + done + "</span></div>" +
     '<div class="card"><div class="en">' + enHTML(s.en, masked) + "</div>" +
     '<div class="zh hidden">' + esc(s.zh) + "</div>" +
     (s.tips ? '<div class="tips">' + esc(s.tips) + "</div>" : "") + "</div>" +
     '<div class="row small"><button class="btn" data-act="zh">看中文</button><button class="btn" data-act="mask">' + (masked ? "恢复原文" : "首字母渐隐") + '</button><button class="btn" data-act="speak">朗读</button><button class="btn" data-act="fav">' + (rec.fav[key] ? "★" : "☆") + "</button></div>" +
+    '<div class="row small nav"><button class="btn" data-act="nav" data-d="-1"' + (first ? " disabled" : "") + ">‹ 上一句</button>" +
+    '<button class="btn" data-act="all">这一组 ' + b.sentences.length + " 句</button>" +
+    '<button class="btn" data-act="nav" data-d="1"' + (last ? " disabled" : "") + ">下一句 ›</button></div>" +
     '<div class="row"><button class="btn bad" data-act="grade" data-g="0">不会</button><button class="btn warn" data-act="grade" data-g="1">模糊</button><button class="btn primary" data-act="grade" data-g="2">会了</button></div>' +
-    '<div class="hint">背过 ' + r.n + " 次，错 " + r.w + " 次。没把握就选「不会」，它会在这一轮末尾再来一次。</div>";
+    '<div class="hint">左右滑动也能翻句；「上一句 / 下一句」只是看，不记成绩。背过 ' + r.n + " 次，错 " + r.w + " 次。没把握就选「不会」，它会在这一轮末尾再来一次。</div>";
+}
+function stepCard(d) {
+  if (!cardState) return;
+  const b = blockById(cardState.id);
+  const i = cardState.i + d;
+  if (i < 0 || i >= b.sentences.length) return;
+  cardState.i = i;
+  drawCard();
+}
+function listBlock() {
+  const b = blockById(cardState.id);
+  const items = b.sentences.map(function (s, i) {
+    const r = rec.card[b.id + "#" + i];
+    return '<div class="item" data-act="jump" data-i="' + i + '">' +
+      '<div class="t"><span>' + (i + 1) + ". " + esc(s.en.replace(/\{[^}]+\}/g, "…").slice(0, 46)) + (s.en.length > 46 ? "…" : "") + "</span>" +
+      (r ? '<span class="tag ok">背过</span>' : "") + "</div></div>";
+  }).join("");
+  showSheet("<h3>" + esc(b.title) + " · " + b.sentences.length + " 句</h3>" +
+    '<div class="list">' + items + "</div>" +
+    '<div class="hint">点任意一句直接跳过去；跳过去只是看，不计成绩。</div>');
 }
 function gradeCard(g) {
   const b = blockById(cardState.id), key = b.id + "#" + cardState.i;
@@ -337,6 +362,9 @@ document.addEventListener("click", e => {
   const a = t.dataset.act;
   if (a === "open") return openCard(t.dataset.id);
   if (a === "back") { cardState = null; return renderBack(); }
+  if (a === "nav") { return stepCard(+t.dataset.d); }
+  if (a === "all") { return listBlock(); }
+  if (a === "jump") { cardState.i = +t.dataset.i; closeSheet(); return drawCard(); }
   if (a === "zh") { $(".zh").classList.toggle("hidden"); return; }
   if (a === "mask") {
     const now = localStorage.getItem("kw.mask") === "1";
@@ -409,6 +437,23 @@ document.addEventListener("click", e => {
     };
     inp.click(); return;
   }
+});
+
+let swipe = null;
+document.getElementById("view").addEventListener("touchstart", e => {
+  if (!cardState || e.touches.length !== 1) return;
+  swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+}, { passive: true });
+document.getElementById("view").addEventListener("touchend", e => {
+  if (!cardState || !swipe) return;
+  const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+  swipe = null;
+  if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.6) stepCard(dx < 0 ? 1 : -1);
+}, { passive: true });
+document.addEventListener("keydown", e => {
+  if (!cardState) return;
+  if (e.key === "ArrowRight") stepCard(1);
+  if (e.key === "ArrowLeft") stepCard(-1);
 });
 
 window.addEventListener("pagehide", () => { if (cfg.token && cfg.user) { saveRecLocalOnly(); push(); } });

@@ -149,14 +149,30 @@
     draw();
   }
 
+  var _paperSheet = window.paperSheet;
+
+  function hitOf(y) {
+    for (var i = 0; i < R.length; i++) if (String(R[i].y) === String(y)) return R[i];
+    return null;
+  }
+
   window.paperSheet = function (y) {
-    var hit = null;
-    for (var i = 0; i < R.length; i++) if (String(R[i].y) === String(y)) { hit = R[i]; break; }
-    if (hit) return openBy(hit.y, hit.ex);
-    // 没有审题数据的年份，退回原来的详情
+    var mode = localStorage.getItem("kw.papermode") || "big";
+    var hit = hitOf(y);
+    if (mode === "rv" && hit) return openBy(hit.y, hit.ex);
+    if (_paperSheet) _paperSheet(y);
+    if (!hit) return;
+    // 普通详情页顶部加一个入口，交代这年有讲义版审题
     var body = document.querySelector("#sheet .sheet-body");
-    body.innerHTML = "<h3>" + y + " 年 · 大作文</h3><div class='hint'>这一年的讲义没有收录审题训练，先按背诵页的开头段＋二三段套。</div>";
-    document.getElementById("sheet").classList.remove("hidden");
+    if (!body || body.querySelector("[data-act='rvopen']")) return;
+    var b = document.createElement("button");
+    b.className = "btn";
+    b.setAttribute("data-act", "rvopen");
+    b.setAttribute("data-y", hit.y);
+    b.setAttribute("data-ex", hit.ex);
+    b.style.margin = "0 0 12px";
+    b.textContent = "有讲义版审题：七选三 + 五选二，先自己选再对照";
+    body.insertBefore(b, body.firstChild);
   };
 
   injectStyle();

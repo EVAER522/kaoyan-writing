@@ -78,3 +78,26 @@ label.f{display:block;font-size:12px;color:var(--dim);margin:14px 0 6px}
 /* 翻句：上一句/下一句 + 整组入口 */
 .row.nav .btn{flex:1}
 .btn:disabled{opacity:.35}
+
+/* 真题详情：年份翻页 + 信息 chips + 折叠范文 + 全屏看图 */
+.snav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px}
+.snav .btn{flex:none;padding:7px 10px;font-size:12.5px}
+.snav b{flex:1;text-align:center;font-size:15px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.chip{font-size:11.5px;color:#c6ccd8;background:#1b1f27;border:1px solid var(--line);border-radius:999px;padding:3px 9px;line-height:1.5}
+.fig{max-height:52vh;object-fit:contain;cursor:zoom-in}
+.sec.fold>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;font-weight:600;color:var(--txt);cursor:pointer;list-style:none;margin:0}
+.sec.fold>summary::-webkit-details-marker{display:none}
+.sec.fold>summary i{font-style:normal;font-weight:400;font-size:12px;color:#7aa2ff;white-space:nowrap}
+.sec.fold[open]>summary{margin-bottom:12px}
+#zoom{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.94);display:flex;align-items:center;justify-content:center;padding:10px}
+#zoom.hidden{display:none}
+#zoom img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
+.pt{font-size:12.5px;line-height:1.7;color:#b9c0cd;margin:0 0 4px}
+.pt b{color:var(--dim);font-weight:400;margin-right:8px}
+.chip.plain{color:var(--dim)}
+.chip.link{color:#7aa2ff;border-color:#2f4a7a}
+.arrow{font-style:normal;color:var(--dim);font-size:11px;margin:0 3px}
+.star{font-style:normal;color:var(--warn);font-size:11.5px}
+.chip.cta{color:#fff;background:#2b3f63;border-color:#3d5d92;margin-left:auto}
+.step{display:inline-flex;align-items:center}

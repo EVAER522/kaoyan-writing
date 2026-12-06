@@ -165,14 +165,15 @@
     // 普通详情页顶部加一个入口，交代这年有讲义版审题
     var body = document.querySelector("#sheet .sheet-body");
     if (!body || body.querySelector("[data-act='rvopen']")) return;
-    var b = document.createElement("button");
-    b.className = "btn";
+    var b = document.createElement("span");
+    b.className = "chip cta";
     b.setAttribute("data-act", "rvopen");
     b.setAttribute("data-y", hit.y);
     b.setAttribute("data-ex", hit.ex);
-    b.style.margin = "0 0 12px";
-    b.textContent = "有讲义版审题：七选三 + 五选二，先自己选再对照";
-    body.insertBefore(b, body.firstChild);
+    b.textContent = "审题：七选三 + 五选二";
+    var chips = body.querySelector(".chips");
+    if (chips) chips.appendChild(b);
+    else body.insertBefore(b, body.firstChild);
   };
 
   injectStyle();

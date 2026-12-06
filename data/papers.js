@@ -128,7 +128,7 @@ window.PAPERS = {
     {
       y: 2026, form: "双图表·饼图+柱状图", theme: "养老机器人", stars: 4,
       point: "接受度：完全接受 39.3%、部分接受 32.8%、不接受 27.9%；首要关注：安全 46.3%、价格 24.9%、便利 10.7%",
-      branch: "c-open-static + c-open-static → c-body → c-end-neutral", verified: true
+      branch: "c-open-static-static → c-body → c-end-neutral", verified: true
     }
   ],
   small: [

@@ -216,7 +216,7 @@ function renderPapers() {
         '<div class="t"><span>' + p.y + "　" + esc(p.theme || "待补") + "</span>" +
         (hasEssay ? '<span class="tag">范文</span>' : "") +
         (p.todo ? '<span class="tag todo">待补</span>' : '<span class="tag ok">' + esc(p.form) + "</span>") + "</div>" +
-        '<div class="d">' + esc(p.form) + (p.point ? "　·　" + esc(p.point) : "") + "</div></div>";
+        '<div class="d">' + (p.stars ? '<i class="star">★' + p.stars + "</i> " : "") + esc(p.point || "题面待补") + "</div></div>";
     });
     html += "</div>";
   } else {
@@ -236,23 +236,77 @@ function essayOf(kind, y, ex) {
   const E = (window.ESSAYS || {})[kind] || [];
   return E.filter(e => String(e.y) === String(y) && (!ex || e.ex === ex))[0] || null;
 }
-function essayHtml(e) {
+function essayHtml(e, open) {
   if (!e) return '<div class="sec"><h4>讲义范文</h4><p class="hint">这一年的讲义没有给范文，只在题目汇总里有题面。</p></div>';
-  return '<div class="sec"><h4>讲义范文 · 约 ' + e.words + ' 词</h4>' +
-    e.en.map(p => "<p>" + esc(p) + "</p>").join("") +
-    (e.zh ? '<details class="trans"><summary>看译文</summary><p>' + esc(e.zh) + "</p></details>" : "") +
-    "</div>";
+  const body = e.en.map(p => "<p>" + esc(p) + "</p>").join("") +
+    (e.zh ? '<details class="trans"><summary>看译文</summary><p>' + esc(e.zh) + "</p></details>" : "");
+  if (open) return '<div class="sec"><h4>讲义范文 · 约 ' + e.words + " 词</h4>" + body + "</div>";
+  return '<details class="sec fold"><summary>讲义范文 · 约 ' + e.words + ' 词<i>展开看全文</i></summary>' + body + "</details>";
+}
+function branchParts(b) {
+  const ids = String(b).split(/→|\+/).map(x => x.trim()).filter(Boolean);
+  const out = [];
+  ids.forEach(id => {
+    const last = out[out.length - 1];
+    if (last && last.id === id) last.n += 1;
+    else out.push({ id: id, n: 1 });
+  });
+  return out;
+}
+function branchChips(b) {
+  const parts = branchParts(b);
+  return parts.map((x, i) => {
+    const blk = blockById(x.id);
+    const chip = blk
+      ? '<span class="chip link" data-act="goslot" data-id="' + x.id + '">' + esc(blk.title) + (x.n > 1 ? " ×" + x.n : "") + "</span>"
+      : '<span class="chip">' + esc(x.id) + "</span>";
+    return '<span class="step">' + chip + (i < parts.length - 1 ? '<i class="arrow">→</i>' : "") + "</span>";
+  }).join("");
+}
+function sheetNav(title, prev, next, act) {
+  return '<div class="snav">' +
+    '<button class="btn"' + (prev ? ' data-act="' + act + '" data-y="' + prev.y + '"' : " disabled") + ">" + (prev ? "‹ " + prev.y : "最早") + "</button>" +
+    "<b>" + esc(title) + "</b>" +
+    '<button class="btn"' + (next ? ' data-act="' + act + '" data-y="' + next.y + '"' : " disabled") + ">" + (next ? next.y + " ›" : "最新") + "</button></div>";
+}
+function smallSheet(y) {
+  const list = (window.PAPERS.small || []).slice().sort((a, b) => a.y - b.y);
+  const i = list.map(x => String(x.y)).indexOf(String(y));
+  const p = list[i] || { y: y };
+  const chips = [p.type].filter(Boolean).map(t => '<span class="chip">' + esc(t) + "</span>").join("");
+  showSheet(sheetNav(p.y + " 年 · 小作文", list[i - 1], list[i + 1], "small") +
+    '<div class="chips">' + chips + "</div>" +
+    '<div class="pt"><b>题目</b>' + esc(p.theme || "题面待补") + "</div>" +
+    essayHtml(essayOf("small", y, "英一"), true));
+  const b = $("#sheet .sheet-body"); if (b) b.scrollTop = 0;
 }
 function paperSheet(y) {
-  const p = (window.PAPERS.big || []).filter(x => x.y == y)[0];
-  const body = '<h3>' + p.y + " 年 · 大作文</h3>" +
-    '<div class="kv"><b>形式</b><span>' + esc(p.form) + "</span></div>" +
-    '<div class="kv"><b>主题</b><span>' + esc(p.theme || "待补") + "</span></div>" +
-    (p.point ? '<div class="kv"><b>题面</b><span>' + esc(p.point) + "</span></div>" : "") +
-    (p.branch ? '<div class="kv"><b>走哪套</b><span>' + esc(p.branch) + "</span></div>" : "") +
-    '<img class="fig" src="assets/fig/' + p.y + '.jpg" alt="' + esc(p.theme || p.y) + ' 真题图" loading="lazy">' +
-    essayHtml(essayOf("big", y, p.ex || "英一"));
-  showSheet(body);
+  const list = (window.PAPERS.big || []).slice().sort((a, b) => a.y - b.y);
+  const i = list.map(x => String(x.y)).indexOf(String(y));
+  const p = list[i] || { y: y, form: "待补" };
+  const prev = list[i - 1], next = list[i + 1];
+  const ex = p.ex || "英一";
+  const chips = [p.theme, p.form, ex].filter(Boolean)
+    .map(t => '<span class="chip">' + esc(t) + "</span>").join("") +
+    (p.branch ? '<span class="chip plain">该用这套模板</span>' + branchChips(p.branch) : "");
+  const nav = sheetNav(p.y + " 年 · 大作文", prev, next, "paper");
+  showSheet(nav + '<div class="chips">' + chips + "</div>" +
+    (p.point ? '<div class="pt"><b>题面</b>' + esc(p.point) + "</div>" : "") +
+    '<img class="fig" src="assets/fig/' + p.y + '.jpg" alt="' + esc(p.theme || p.y) + ' 真题图" loading="lazy" data-act="zoom" onerror="this.style.display=\'none\'">' +
+    '<div class="hint" style="margin:8px 0 0">点图全屏看细节</div>' +
+    essayHtml(essayOf("big", y, ex)));
+  const b = $("#sheet .sheet-body"); if (b) b.scrollTop = 0;
+}
+function zoomImg(src) {
+  let o = document.getElementById("zoom");
+  if (!o) {
+    o = document.createElement("div");
+    o.id = "zoom";
+    o.addEventListener("click", () => o.classList.add("hidden"));
+    document.body.appendChild(o);
+  }
+  o.innerHTML = '<img src="' + src + '" alt="">';
+  o.classList.remove("hidden");
 }
 
 /* ---------- 渲染：生词 / 我的 ---------- */
@@ -440,15 +494,15 @@ document.addEventListener("click", e => {
   if (a === "sync") return push(true);
   if (a === "pmode") { localStorage.setItem("kw.papermode", t.dataset.m); return renderPapers(); }
   if (a === "paper") return paperSheet(t.dataset.y);
-  if (a === "small") {
-    const y = t.dataset.y;
-    const p = (window.PAPERS.small || []).filter(x => String(x.y) === String(y))[0] || {};
-    showSheet('<h3>' + y + " 年 · 小作文</h3>" +
-      '<div class="kv"><b>题型</b><span>' + esc(p.type || "待补") + "</span></div>" +
-      '<div class="kv"><b>情景</b><span>' + esc(p.theme || "待补") + "</span></div>" +
-      essayHtml(essayOf("small", y, "英一")));
+  if (a === "zoom") return zoomImg(t.getAttribute("src"));
+  if (a === "goslot") {
+    const id = t.dataset.id;
+    closeSheet();
+    setTab("back");
+    if (blockById(id)) openCard(id);
     return;
   }
+  if (a === "small") return smallSheet(t.dataset.y);
   if (a === "export") {
     const blob = new Blob([JSON.stringify(rec, null, 2)], { type: "application/json" });
     const link = document.createElement("a");

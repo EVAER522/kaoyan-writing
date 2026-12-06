@@ -66,26 +66,52 @@ function blockDone(b) {
 }
 
 /* ---------- 渲染：背诵 ---------- */
+let fold = readJSON("kw.fold", null);
+function groupStat(key) {
+  const bs = BLOCKS.filter(b => b.type === key);
+  return {
+    all: bs.reduce((a, b) => a + b.sentences.length, 0),
+    done: bs.reduce((a, b) => a + blockDone(b), 0)
+  };
+}
+function foldMap() {
+  if (fold && typeof fold === "object") return fold;
+  // 第一次进来：只展开「背过一点但没背完」的那一类，都没有就展开第一类
+  fold = {};
+  const g = GROUP.filter(x => { const st = groupStat(x.key); return st.done > 0 && st.done < st.all; })[0] || GROUP[0];
+  if (g) fold[g.key] = true;
+  writeJSON("kw.fold", fold);
+  return fold;
+}
+function setFold(key, open) {
+  const m = foldMap();
+  if (open) m[key] = true; else delete m[key];
+  writeJSON("kw.fold", m);
+}
 function renderBack() {
   const v = $("#view");
   if (!cfg.user) return renderWelcome();
   const total = BLOCKS.reduce((a, b) => a + b.sentences.length, 0);
   const done = BLOCKS.reduce((a, b) => a + blockDone(b), 0);
+  const fm = foldMap();
   let html = '<div class="progress"><span>共 ' + total + ' 句，已背 ' + done + ' 句</span><span>' + pct(done, total) + '%</span></div>';
   GROUP.forEach(g => {
-    const bs = BLOCKS.filter(b => b.type === g.key);
-    const all = bs.reduce((a, b) => a + b.sentences.length, 0);
-    const d = bs.reduce((a, b) => a + blockDone(b), 0);
-    html += '<h2>' + g.name + '<span style="float:right;font-weight:400">' + d + "/" + all + "</span></h2>";
-    html += '<div class="list">';
-    bs.forEach(b => {
+    const st = groupStat(g.key), op = !!fm[g.key], fin = st.all && st.done >= st.all;
+    html += '<section class="grp' + (op ? " on" : "") + '">' +
+      '<div class="gh" data-act="fold" data-g="' + g.key + '" role="button" aria-expanded="' + op + '">' +
+        '<span class="gn">' + g.name + "</span>" +
+        '<span class="gs">' + g.hint + "</span>" +
+        '<span class="gt' + (fin ? " fin" : "") + '">' + st.done + "/" + st.all + "</span>" +
+        '<i class="gv"></i></div>' +
+      '<div class="gbody"><div class="list">';
+    BLOCKS.filter(b => b.type === g.key).forEach(b => {
       const dd = blockDone(b), t = b.sentences.length;
       html += '<div class="item" data-act="open" data-id="' + b.id + '">' +
-        '<div class="t"><span>' + esc(b.title) + '</span><span class="tag">' + dd + "/" + t + "</span></div>" +
+        '<div class="t"><span>' + esc(b.title) + '</span><span class="tag' + (dd >= t ? " ok" : "") + '">' + dd + "/" + t + "</span></div>" +
         '<div class="d">' + esc(b.when || "") + "</div>" +
-        '<div class="bar"><i style="width:' + pct(dd, t) + '%"></i></div></div>';
+        (dd ? '<div class="bar"><i style="width:' + pct(dd, t) + '%"></i></div>' : "") + "</div>";
     });
-    html += "</div>";
+    html += "</div></div></section>";
   });
   v.innerHTML = html;
 }
@@ -459,8 +485,17 @@ document.addEventListener("click", e => {
     toast(n === "light" ? "明亮模式" : "深色模式");
     return;
   }
+  if (a === "fold") {
+    const k = t.dataset.g;
+    setFold(k, !foldMap()[k]);
+    return renderBack();
+  }
   if (a === "open") return openCard(t.dataset.id);
-  if (a === "back") { cardState = null; return renderBack(); }
+  if (a === "back") {
+    const b = cardState && blockById(cardState.id);
+    if (b) setFold(b.type, true);
+    cardState = null; return renderBack();
+  }
   if (a === "nav") { return stepCard(+t.dataset.d); }
   if (a === "blk") { return goBlock(+t.dataset.d); }
   if (a === "restart") { cardState.done = false; cardState.i = 0; cardState.queue = null; return drawCard(); }

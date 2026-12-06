@@ -160,6 +160,24 @@ h2:first-child{margin-top:0}
 .tag.ok{color:var(--ok);border-color:var(--ok-line);background:var(--ok-bg)}
 .tag.todo{color:var(--warn);border-color:var(--warn-line);background:var(--warn-bg)}
 
+/* ---------- 类别折叠 ---------- */
+.grp{margin:12px 0 0;border:1px solid var(--line);border-radius:16px;background:var(--card);box-shadow:var(--shadow);overflow:hidden}
+.grp.on{border-color:var(--line-2)}
+.gh{display:flex;align-items:center;gap:9px;padding:14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.gh:active{background:var(--hit)}
+.gh .gn{font-size:14.5px;font-weight:600;color:var(--txt);white-space:nowrap}
+.gh .gs{flex:1;min-width:0;font-size:11.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gh .gt{font-size:12px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.gh .gt.fin{color:var(--ok)}
+.gh .gv{flex:none;width:7px;height:7px;border-right:1.6px solid var(--dim);border-bottom:1.6px solid var(--dim);transform:rotate(-45deg);margin:-4px 2px 0;transition:transform .18s}
+.grp.on .gh .gv{transform:rotate(45deg);margin-top:0}
+.gbody{display:none;padding:0 14px 6px}
+.grp.on .gbody{display:block}
+.grp .list{gap:0}
+.grp .item{background:none;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:13px 0 12px}
+.grp .item:active{transform:none;background:var(--hit);border-color:var(--line)}
+.grp .item .t{font-size:14.5px}
+
 /* ---------- 背诵卡片 ---------- */
 .card{
   background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 18px 16px;

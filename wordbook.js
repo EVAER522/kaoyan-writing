@@ -52,8 +52,8 @@
   }
   function cleanWord(w) { return String(w).replace(/^['-]+|['-]+$/g, ""); }
   function lemmas(w) {
-    var out = [w], sfx = [["ies", "y"], ["es", ""], ["s", ""], ["ed", ""], ["ed", "e"],
-      ["ing", ""], ["ing", "e"], ["ly", ""], ["er", ""], ["est", ""]];
+    var out = [w], sfx = [["ies", "y"], ["s", ""], ["es", ""], ["es", "e"], ["ed", ""],
+      ["ed", "e"], ["ing", ""], ["ing", "e"], ["ly", ""], ["er", ""], ["est", ""]];
     for (var i = 0; i < sfx.length; i++) {
       var a = sfx[i][0];
       if (w.length - a.length >= 3 && w.slice(-a.length) === a) out.push(w.slice(0, -a.length) + sfx[i][1]);

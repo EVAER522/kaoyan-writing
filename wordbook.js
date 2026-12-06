@@ -38,7 +38,7 @@
     if (dictWaiters.length > 1) return;
     dictTries++;
     var s = document.createElement("script");
-    s.src = "data/dict.js?v=20261206b" + (dictTries > 1 ? "&r=" + dictTries : "");
+    s.src = "data/dict.js?v=20261206c" + (dictTries > 1 ? "&r=" + dictTries : "");
     s.onload = function () {
       DICT = window.DICT_RAW ? parseDict(window.DICT_RAW) : null;
       flushDict(!!DICT);
@@ -289,6 +289,8 @@
   function boot() {
     injectStyle();
     addTab();
+    // 首屏稳定后预载词典，第一次划词就不用等
+    setTimeout(function () { ensureDict(function () {}); }, 2500);
 
     var _refresh = window.refresh;
     window.refresh = function () {

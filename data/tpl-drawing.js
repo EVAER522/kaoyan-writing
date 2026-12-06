@@ -12,8 +12,8 @@ window.TPL_DRAWING = [
         tips: "先写人物和位置，再写动作，最后写神态或心理。一句控制在 20 词以内。"
       },
       {
-        en: "The caption below the picture reads “{{caption}}”.",
-        zh: "图画下方的标题写着“{{图画文字}}”。",
+        en: "The caption below the picture reads \u201c{{caption}}\u201d.",
+        zh: "图画下方的标题写着\u201c{{图画文字}}\u201d。",
         tips: "图上没有文字就不写这句。"
       }
     ]
@@ -30,11 +30,17 @@ window.TPL_DRAWING = [
         zh: "上面两幅图片呈现了十分鲜明的对比。",
         tips: "对比类必须点明 sharp contrast，这是给分点。"
       },
-      { en: "In the first picture, {{first}}.", zh: "在第一幅图中，{{第一幅图内容}}。" },
-      { en: "However, in the second picture, {{second}}.", zh: "然而，在第二幅图中，{{第二幅图内容}}。" },
       {
-        en: "The caption below the pictures reads “{{caption}}”.",
-        zh: "图画下方的标题写着“{{图画文字}}”。",
+        en: "In the first picture, {{first}}.",
+        zh: "在第一幅图中，{{第一幅图内容}}。"
+      },
+      {
+        en: "However, in the second picture, {{second}}.",
+        zh: "然而，在第二幅图中，{{第二幅图内容}}。"
+      },
+      {
+        en: "The caption below the pictures reads \u201c{{caption}}\u201d.",
+        zh: "图画下方的标题写着\u201c{{图画文字}}\u201d。",
         tips: "无文字则不写。"
       }
     ]
@@ -54,7 +60,10 @@ window.TPL_DRAWING = [
         en: "In the first picture, {{first}}, while in the second picture, {{second}}.",
         zh: "在第一幅图中，{{第一幅图内容}}；而在第二幅图中，{{第二幅图内容}}。"
       },
-      { en: "The caption below the pictures reads “{{caption}}”.", zh: "图画下方的标题写着“{{图画文字}}”。" }
+      {
+        en: "The caption below the pictures reads \u201c{{caption}}\u201d.",
+        zh: "图画下方的标题写着\u201c{{图画文字}}\u201d。"
+      }
     ]
   },
   {
@@ -133,8 +142,15 @@ window.TPL_DRAWING = [
         en: "Evidently, the picture indicates that people nowadays are placing increasing emphasis on {{theme}}, and this positive shift can be attributed to the following factors.",
         zh: "显然，这幅图表明当前人们对{{主题词}}的重视程度越来越高，而促成这一积极转变的因素如下。"
       },
-      { en: "Firstly, {{reason1}}.", zh: "首先，{{原因一}}。", tips: "原因从十大万能原因里挑（见搭配库）。" },
-      { en: "Furthermore, {{reason2}}.", zh: "其次，{{原因二}}。" },
+      {
+        en: "Firstly, {{reason1}}.",
+        zh: "首先，{{原因一}}。",
+        tips: "原因从十大万能原因里挑（见搭配库）。"
+      },
+      {
+        en: "Furthermore, {{reason2}}.",
+        zh: "其次，{{原因二}}。"
+      },
       {
         en: "In my view, the phenomenon depicted in the picture has significant positive implications for society, as it can promote {{subject}}'s physical and mental well-being and enhance {{subject}}'s overall competence.",
         zh: "我认为，图中所反映的现象具有十分积极的社会意义，它能够促进{{主体}}身心健康的发展，并提升{{主体}}的综合能力。"

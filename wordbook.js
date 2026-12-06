@@ -144,7 +144,7 @@
   }
   document.addEventListener("mouseup", onUp);
   document.addEventListener("touchend", onUp);
-  // 点面板以外的地方收起（刚弹出的 300ms 内不响应，避免同一次点选立刻关掉）
+  // 点面板以外的地方收起（刚弹出 300ms 内不响应，避免同一次点选立刻关掉）
   document.addEventListener("click", function (e) {
     var p = document.getElementById("wp");
     if (!p || !p.classList.contains("on")) return;

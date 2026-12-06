@@ -60,7 +60,10 @@ window.TPL_LETTER = [
     title: "尾段 · 提供信息/建议",
     when: "回信、建议、介绍类（近年最常考）",
     sentences: [
-      { en: "I hope the above suggestions will be helpful to you.", zh: "希望以上建议对你有所帮助。" },
+      {
+        en: "I hope the above suggestions will be helpful to you.",
+        zh: "希望以上建议对你有所帮助。"
+      },
       {
         en: "Should you have any further questions, please do not hesitate to contact me.",
         zh: "若有任何其他问题，请随时联系我。",

@@ -15,9 +15,10 @@ const GROUP = [
 
 let cfg = readJSON("kw.cfg", { user: "", token: "", daily: 8, users: [] });
 let rec = emptyRec();
-let cardState = null;
+let cardState = null;   // { id, i, queue }
 let tab = "back";
 
+/* ---------- 基础 ---------- */
 function $(s, r) { return (r || document).querySelector(s); }
 function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
 function esc(s) {
@@ -47,6 +48,7 @@ function saveRec(touch) {
 }
 function today() { return new Date().toISOString().slice(0, 10); }
 
+/* ---------- 内容工具 ---------- */
 function blockById(id) { return BLOCKS.filter(b => b.id === id)[0]; }
 function enHTML(s, mask) {
   let out = esc(s).replace(/\{\{([^}]+)\}\}/g, (m, p) => "<em>{" + p + "}</em>");
@@ -60,9 +62,10 @@ function maskEn(html) {
   }).join("");
 }
 function blockDone(b) {
-  return b.sentences.filter((s, i) => rec.card[b.id + "#" + i] && rec.card[b.id + "#" + i].n > 0).length;
+  return b.sentences.filter(s => rec.card[b.id + "#" + b.sentences.indexOf(s)] && rec.card[b.id + "#" + b.sentences.indexOf(s)].n > 0).length;
 }
 
+/* ---------- 渲染：背诵 ---------- */
 function renderBack() {
   const v = $("#view");
   if (!cfg.user) return renderWelcome();
@@ -147,6 +150,7 @@ function speak(text) {
   speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
 
+/* ---------- 渲染：真题 ---------- */
 function renderPapers() {
   const mode = localStorage.getItem("kw.papermode") || "big";
   const P = window.PAPERS || { big: [], small: [] };
@@ -185,6 +189,7 @@ function paperSheet(y) {
   showSheet(body);
 }
 
+/* ---------- 渲染：生词 / 我的 ---------- */
 function renderWords() {
   const ws = Object.keys(rec.vocab);
   if (!ws.length) {
@@ -211,6 +216,7 @@ function renderMe() {
     '<div class="hint">已记录 ' + Object.keys(rec.card).length + " 张卡、" + Object.keys(rec.vocab).length + " 个生词。版本 " + VER + "</div></div>";
 }
 
+/* ---------- 同步 ---------- */
 let pushTimer = null;
 function schedulePush() {
   if (!cfg.token || !cfg.user) return;
@@ -258,7 +264,7 @@ function mergeRec(a, b) {
 
 async function pull(silent) {
   if (!cfg.token || !cfg.user) { if (!silent) toast("先去「我的」填令牌"); return; }
-  const path = "logs/" + encodeURIComponent(cfg.user) + ".json";
+  const path = "logs/" + cfg.user + ".json";
   try {
     const remote = await apiGet(path);
     if (remote && remote.text) {
@@ -274,7 +280,7 @@ async function pull(silent) {
 }
 async function push(force) {
   if (!cfg.token || !cfg.user) return;
-  const path = "logs/" + encodeURIComponent(cfg.user) + ".json";
+  const path = "logs/" + cfg.user + ".json";
   try {
     let cur = await apiGet(path);
     if (cur && cur.text) { try { mergeRec(rec, JSON.parse(cur.text)); } catch (e) {} }
@@ -293,6 +299,7 @@ async function push(force) {
 }
 function saveRecLocalOnly() { writeJSON(recKey(), rec); }
 
+/* ---------- 通用 ---------- */
 function showSheet(html) { const s = $("#sheet"); $(".sheet-body", s).innerHTML = html; s.classList.remove("hidden"); }
 function closeSheet() { $("#sheet").classList.add("hidden"); }
 function refresh() {
@@ -307,6 +314,7 @@ function setTab(t) {
   refresh();
 }
 
+/* ---------- 事件 ---------- */
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-act],[data-tab]");
   if (!t) { if (e.target.id === "sheet") closeSheet(); return; }
@@ -354,7 +362,9 @@ document.addEventListener("click", e => {
   }
   if (a === "savetoken") {
     cfg.token = ($("#tokIn").value || "").trim();
-    writeJSON("kw.cfg", cfg); return toast(cfg.token ? "令牌已存本机" : "已清空令牌");
+    writeJSON("kw.cfg", cfg);
+    renderMe();
+    return toast(cfg.token ? "令牌已存本机" : "已清空令牌");
   }
   if (a === "sync") return push(true);
   if (a === "pmode") { localStorage.setItem("kw.papermode", t.dataset.m); return renderPapers(); }

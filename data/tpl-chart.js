@@ -41,7 +41,10 @@ window.TPL_CHART = [
         en: "Specifically, {{item1}} accounts for {{d1}}, representing the largest share among all categories.",
         zh: "具体而言，{{类别一}}占比{{数据一}}，是所有类别中最高的。"
       },
-      { en: "This is followed by {{item2}} at {{d2}}.", zh: "紧随其后的是{{类别二}}，占比{{数据二}}。" },
+      {
+        en: "This is followed by {{item2}} at {{d2}}.",
+        zh: "紧随其后的是{{类别二}}，占比{{数据二}}。"
+      },
       {
         en: "Other categories such as {{items}} account for {{d3}} respectively.",
         zh: "其他类别如{{类别三}}，分别占比{{数据三}}。"
@@ -152,8 +155,15 @@ window.TPL_CHART = [
         en: "Numerous factors have contributed to this phenomenon, of which the following are the most prominent.",
         zh: "有很多原因导致了这一现象，但最主要的因素如下。"
       },
-      { en: "Firstly, {{reason1}}.", zh: "首先，{{原因一}}。", tips: "从十大万能原因里挑，见搭配库「成因」分类。" },
-      { en: "Furthermore, {{reason2}}.", zh: "其次，{{原因二}}。" },
+      {
+        en: "Firstly, {{reason1}}.",
+        zh: "首先，{{原因一}}。",
+        tips: "从十大万能原因里挑，见搭配库「成因」分类。"
+      },
+      {
+        en: "Furthermore, {{reason2}}.",
+        zh: "其次，{{原因二}}。"
+      },
       {
         en: "In my view, the phenomenon depicted in the chart carries significant positive implications for society, as it can promote {{subject}}'s physical and mental well-being and enhance {{subject}}'s overall competence.",
         zh: "我认为，图中所反映的现象具有十分积极的社会意义，它能够促进{{主体}}身心健康的发展，并提升{{主体}}的综合能力。"

@@ -62,7 +62,7 @@
       var done = rec.paper["rv" + r.y + r.ex];
       html += '<div class="item" data-act="rvopen" data-y="' + r.y + '" data-ex="' + r.ex + '">' +
         '<div class="t"><span>' + r.y + " 年 · " + r.ex + "　" + esc0(topOf(r.y, r.ex)) + "</span>" +
-        (done ? '<span class="tag ok">' + done.ok + "/5</span>" : '<span class="tag">未做</span>') + "</div>" +
+        (done ? '<span class="tag ok">' + done.ok + "/" + (done.total || 5) + "</span>" : '<span class="tag">未做</span>') + "</div>" +
         '<div class="d">七选三 + 五选' + (r.mn === 1 ? "一（讲义只标了一条）" : "二") + "</div></div>";
     });
     return html + "</div>";
@@ -121,7 +121,7 @@
       '<div class="rv-sec">① 七选三：这三个论证方案你会用</div><div class="rv-opts">';
     plans.forEach(function (o, i) { h += optBtn("p", i, o, st.sel.p, st.done); });
     h += "</div>" + whyList(plans, st.sel.p, st.done) +
-      '<div class="rv-sec">② 五选' + (r.mn === 1 ? "一" : "二") + "：这两个措施你会写</div><div class=\"rv-opts\">";
+      '<div class="rv-sec">② 五选' + (r.mn === 1 ? "一" : "二") + "："+ (r.mn === 1 ? "这一个" : "这两个") +"措施你会写</div><div class=\"rv-opts\">";
     meas.forEach(function (o, i) { h += optBtn("m", i, o, st.sel.m, st.done); });
     h += "</div>" + whyList(meas, st.sel.m, st.done);
     if (st.done) {
@@ -177,7 +177,7 @@
       var r = st.r;
       var ok = r.plans.filter(function (o, i) { return o.pick && st.sel.p[i]; }).length +
         r.meas.filter(function (o, i) { return o.pick && st.sel.m[i]; }).length;
-      rec.paper["rv" + r.y + r.ex] = { n: 1, ok: ok, total: 5, ts: Date.now() };
+      rec.paper["rv" + r.y + r.ex] = { n: 1, ok: ok, total: 3 + meas.filter(function (o) { return o.pick; }).length, ts: Date.now() };
       saveRec();
       if ((localStorage.getItem("kw.papermode") || "") === "rv" && window.renderPapers) window.renderPapers();
       return draw();

@@ -133,6 +133,7 @@ function openCard(id) {
 function drawCard() {
   const b = blockById(cardState.id);
   const s = b.sentences[cardState.i];
+  const eg = egFor(b.id, s.en, cardState.i);
   const key = b.id + "#" + cardState.i;
   const r = rec.card[key] || { n: 0, w: 0 };
   const masked = localStorage.getItem("kw.mask") === "1";
@@ -148,13 +149,32 @@ function drawCard() {
     }).join("") + "</div>" +
     '<div class="card"><div class="en">' + enHTML(s.en, masked) + "</div>" +
     '<div class="zh hidden">' + esc(s.zh) + "</div>" +
-    (s.tips ? '<div class="tips">' + esc(s.tips) + "</div>" : "") + "</div>" +
-    '<div class="row small"><button class="btn" data-act="zh">看中文</button><button class="btn" data-act="mask">' + (masked ? "恢复原文" : "首字母渐隐") + '</button><button class="btn" data-act="speak">朗读</button><button class="btn" data-act="fav">' + (rec.fav[key] ? "★" : "☆") + "</button></div>" +
+    (s.tips ? '<div class="tips">' + esc(s.tips) + "</div>" : "") +
+    (eg ? '<div class="eg hidden">' +
+      (eg.tag ? '<div class="egt">真题例句 · ' + esc(eg.tag) + "</div>" : '<div class="egt">真题例句</div>') +
+      '<div class="egen">' + eg.html + "</div>" +
+      (eg.note ? '<div class="egn">' + esc(eg.note) + "</div>" : "") + "</div>" : "") + "</div>" +
+    '<div class="row small"><button class="btn" data-act="zh">看中文</button>' + (eg ? '<button class="btn" data-act="eg">真题例句</button>' : "") + '<button class="btn" data-act="mask">' + (masked ? "恢复原文" : "首字母渐隐") + '</button><button class="btn" data-act="speak">朗读</button><button class="btn" data-act="fav">' + (rec.fav[key] ? "★" : "☆") + "</button></div>" +
     '<div class="row small nav"><button class="btn" data-act="nav" data-d="-1"' + (first ? " disabled" : "") + ">‹ 上一句</button>" +
     '<button class="btn" data-act="all">这一组 ' + b.sentences.length + " 句</button>" +
     '<button class="btn" data-act="nav" data-d="1"' + (last ? " disabled" : "") + ">下一句 ›</button></div>" +
     '<div class="row"><button class="btn bad" data-act="grade" data-g="0">不会</button><button class="btn warn" data-act="grade" data-g="1">模糊</button><button class="btn primary" data-act="grade" data-g="2">会了</button></div>' +
     '<div class="hint">左右滑动 / ←→ 翻句，不计成绩　·　背过 ' + r.n + " 次，错 " + r.w + " 次。没把握选「不会」，本组末尾会再出现一次。</div>";
+}
+function egFor(id, en, i) {
+  const e = (window.EG || {})[id];
+  if (!e) return null;
+  const base = (e.fillAt && e.fillAt[i]) || e.fill || null;
+  if (!base) return null;
+  let hit = false;
+  const html = esc(en).replace(/\{\{([^}]+)\}\}/g, (m, k) => {
+    const v = base[k];
+    if (v == null) return m;
+    hit = true;
+    return '<em class="fl">' + esc(v) + "</em>";
+  });
+  if (!hit || html.indexOf("{{") >= 0) return null;
+  return { html: html, tag: e.tag || "", note: e.note || "" };
 }
 function stepCard(d) {
   if (!cardState) return;
@@ -502,6 +522,13 @@ document.addEventListener("click", e => {
   if (a === "all") { return listBlock(); }
   if (a === "jump") { cardState.i = +t.dataset.i; closeSheet(); return drawCard(); }
   if (a === "zh") { $(".zh").classList.toggle("hidden"); return; }
+  if (a === "eg") {
+    const e = $(".eg");
+    if (!e) return;
+    const off = e.classList.toggle("hidden");
+    t.textContent = off ? "真题例句" : "收起例句";
+    return;
+  }
   if (a === "mask") {
     const now = localStorage.getItem("kw.mask") === "1";
     localStorage.setItem("kw.mask", now ? "0" : "1");

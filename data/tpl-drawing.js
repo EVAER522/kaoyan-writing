@@ -122,7 +122,7 @@ window.TPL_DRAWING = [
         zh: "我认为，此类行为具有十分严重的危害，可能会对{{主体}}造成极大的损害。"
       },
       {
-        en: "Therefore, to address the problem, the government should raise public awareness of the importance of {{theme}} through publicity and education.",
+        en: "Therefore, to address the problem, the government should raise public awareness of the harm caused by {{theme}} through publicity and education.",
         zh: "因此，为解决这一问题，政府应通过宣传教育，使公众意识到{{主题词}}的重要性。"
       },
       {

@@ -125,8 +125,9 @@
     meas.forEach(function (o, i) { h += optBtn("m", i, o, st.sel.m, st.done); });
     h += "</div>" + whyList(meas, st.sel.m, st.done);
     if (st.done) {
-      var extra = st.sel.p.filter(function (v, i) { return v && !plans[i].pick; }).length +
-        st.sel.m.filter(function (v, i) { return v && !meas[i].pick; }).length;
+      var extra = 0;
+      plans.forEach(function (o, i) { if (st.sel.p[i] && !o.pick) extra++; });
+      meas.forEach(function (o, i) { if (st.sel.m[i] && !o.pick) extra++; });
       h += '<div class="rv-score">方案 ' + hitP + "/" + allP + "　措施 " + hitM + "/" + allM +
         "<i>" + (extra ? "多选了 " + extra + " 项，多选也是失分点" : "没有多选，判断干净") + "</i></div>";
       h += '<div class="rv-act"><button data-rv="again">再做一遍</button><button class="pri" data-rv="close">收起</button></div>';
@@ -157,6 +158,8 @@
     body.innerHTML = "<h3>" + y + " 年 · 大作文</h3><div class='hint'>这一年的讲义没有收录审题训练，先按背诵页的开头段＋二三段套。</div>";
     document.getElementById("sheet").classList.remove("hidden");
   };
+
+  injectStyle();
 
   document.addEventListener("click", function (e) {
     var t = e.target.closest("[data-rv],[data-act='rvopen']");

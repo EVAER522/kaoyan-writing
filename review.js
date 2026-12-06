@@ -179,6 +179,7 @@
         r.meas.filter(function (o, i) { return o.pick && st.sel.m[i]; }).length;
       rec.paper["rv" + r.y + r.ex] = { n: 1, ok: ok, total: 5, ts: Date.now() };
       saveRec();
+      if ((localStorage.getItem("kw.papermode") || "") === "rv" && window.renderPapers) window.renderPapers();
       return draw();
     }
     if (a === "p" || a === "m") {

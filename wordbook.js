@@ -38,7 +38,7 @@
     if (dictWaiters.length > 1) return;
     dictTries++;
     var s = document.createElement("script");
-    s.src = "data/dict.js?v=20261206c" + (dictTries > 1 ? "&r=" + dictTries : "");
+    s.src = "data/dict.js?v=20261206d" + (dictTries > 1 ? "&r=" + dictTries : "");
     s.onload = function () {
       DICT = window.DICT_RAW ? parseDict(window.DICT_RAW) : null;
       flushDict(!!DICT);
@@ -51,18 +51,32 @@
     return t ? t.split(/\s+/) : [];
   }
   function cleanWord(w) { return String(w).replace(/^['-]+|['-]+$/g, ""); }
+  function lemmas(w) {
+    var out = [w], sfx = [["ies", "y"], ["es", ""], ["s", ""], ["ed", ""], ["ed", "e"],
+      ["ing", ""], ["ing", "e"], ["ly", ""], ["er", ""], ["est", ""]];
+    for (var i = 0; i < sfx.length; i++) {
+      var a = sfx[i][0];
+      if (w.length - a.length >= 3 && w.slice(-a.length) === a) out.push(w.slice(0, -a.length) + sfx[i][1]);
+    }
+    return out;
+  }
+  function dictOne(w) {
+    var cand = lemmas(w);
+    for (var i = 0; i < cand.length; i++) if (DICT[cand[i]]) return DICT[cand[i]];
+    return null;
+  }
   function dictHit(text) {
     if (!DICT) return null;
     var ws = wordsOf(text);
     if (ws.length !== 1) return null;
     var w = cleanWord(ws[0]);
-    return DICT[w] || DICT[w.replace(/'s$/, "")] || null;
+    return DICT[w] || DICT[w.replace(/'s$/, "")] || dictOne(w) || null;
   }
   function dictWords(text) {
     if (!DICT) return [];
     var ws = wordsOf(text), out = [], seen = {};
     for (var i = 0; i < ws.length && out.length < 8; i++) {
-      var w = cleanWord(ws[i]), hit = DICT[w];
+      var w = cleanWord(ws[i]), hit = DICT[w] || dictOne(w);
       if (!hit || seen[w]) continue;
       seen[w] = 1; out.push(hit);
     }
@@ -179,7 +193,7 @@
           h += '<div class="hit"><div class="hzh" style="color:#94a3b8;font-size:12px">逐词释义</div></div>';
           ws.forEach(function (d) { h += hitHtml(d.w, "", d.zh); });
         } else {
-          h += '<div class="hit"><div class="hzh">本地词典里也没有这个词。收进生词本，等释义补上。</div></div>';
+          h += '<div class="hit"><div class="hzh">词典里没有这个词（只收了站内文本的词）。可以收进生词本，释义以后补。</div></div>';
         }
       }
     } else if (stage === "fail") {

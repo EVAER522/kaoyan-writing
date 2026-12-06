@@ -3,7 +3,7 @@
   var P = (window.PHRASES || []).slice();
   var phrQ = "";
   var cur = { text: "", hits: [] };
-  var shownAt = 0;
+  var shownAt = 0, curTok = 0;
 
   function norm(s) {
     return String(s).toLowerCase()
@@ -15,6 +15,54 @@
   var IDX = P.map(function (p) {
     return { p: p, k: norm(p.en) };
   }).sort(function (a, b) { return b.k.length - a.k.length; });
+
+  /* ---------- 离线词典（按需加载 data/dict.js，约 480KB） ---------- */
+  var DICT = null, dictWaiters = [], dictFailed = false;
+  function parseDict(raw) {
+    var map = {}, lines = String(raw).split("\n");
+    for (var i = 0; i < lines.length; i++) {
+      var a = lines[i].split("\t");
+      if (a.length < 3) continue;
+      map[a[0]] = { w: a[0], ph: a[1], zh: a[2] };
+    }
+    return map;
+  }
+  function ensureDict(cb) {
+    if (DICT) return cb();
+    if (dictFailed) { DICT = {}; return cb(); }
+    dictWaiters.push(cb);
+    if (dictWaiters.length > 1) return;
+    var s = document.createElement("script");
+    s.src = "data/dict.js?v=20261206a";
+    s.onload = s.onerror = function () {
+      DICT = window.DICT_RAW ? parseDict(window.DICT_RAW) : {};
+      if (!window.DICT_RAW) dictFailed = true;
+      var w = dictWaiters; dictWaiters = [];
+      for (var i = 0; i < w.length; i++) w[i]();
+    };
+    document.head.appendChild(s);
+  }
+  function wordsOf(text) {
+    var t = String(text).toLowerCase().replace(/[^a-z'-]+/g, " ").trim();
+    return t ? t.split(/\s+/) : [];
+  }
+  function dictHit(text) {
+    if (!DICT) return null;
+    var ws = wordsOf(text);
+    if (ws.length !== 1) return null;
+    var w = ws[0].replace(/^['-]+|['-]+$/g, "");
+    return DICT[w] || DICT[w.replace(/'s$/, "")] || null;
+  }
+  function dictWords(text) {
+    if (!DICT) return [];
+    var ws = wordsOf(text), out = [], seen = {};
+    for (var i = 0; i < ws.length && out.length < 8; i++) {
+      var w = ws[i], hit = DICT[w];
+      if (!hit || seen[w]) continue;
+      seen[w] = 1; out.push(hit);
+    }
+    return out;
+  }
 
   function injectStyle() {
     if (document.getElementById("wpStyle")) return;
@@ -92,30 +140,45 @@
     });
     return el;
   }
-  function hide() { var e = document.getElementById("wp"); if (e) e.classList.remove("on"); }
+  function hide() { curTok++; var e = document.getElementById("wp"); if (e) e.classList.remove("on"); }
   function saveWord(text, hits) {
     var key = hits.length ? hits[0].en : String(text).trim();
-    var note = hits.length ? hits[0].zh : "（未收录，待补释义）";
+    var note = hits.length ? hits[0].zh : (cur.dict ? cur.dict.zh : "（未收录，待补释义）");
     rec.vocab[key] = { note: note, ts: Date.now(), src: "划词" };
     saveRec();
     toast("已收进生词本");
     hide();
   }
-  function show(text) {
-    injectStyle();
-    var hits = lookup(text);
-    cur = { text: text, hits: hits };
+  function hitHtml(en, tag, zh) {
+    return '<div class="hit"><div class="hen">' + esc(en) +
+      (tag ? '<span class="htag">' + esc(tag) + "</span>" : "") +
+      '</div><div class="hzh">' + esc(zh) + "</div></div>";
+  }
+
+  function paint(text, hits, stage) {
     var el = panel();
-    var h = '<div class="wph"><span>选中：<b>' + esc(String(text).slice(0, 40)) + "</b></span><span>点空白处关闭</span></div>";
-    if (hits.length) {
-      hits.forEach(function (p) {
-        h += '<div class="hit"><div class="hen">' + esc(p.en) +
-          '<span class="htag">' + esc(p.k) + "·" + p.y + "</span></div>" +
-          '<div class="hzh">' + esc(p.zh) + "</div></div>";
-      });
-    } else {
-      h += '<div class="hit"><div class="hen">' + esc(String(text).slice(0, 40)) + "</div>" +
-        '<div class="hzh">这个词暂时不在本地词库里。先收进生词本，后面的版本会补完整词典。</div></div>';
+    var h = '<div class="wph"><span>选中：<b>' + esc(String(text).slice(0, 40)) +
+      "</b></span><span>点空白处关闭</span></div>";
+    hits.forEach(function (p) {
+      h += hitHtml(p.en, p.k + "·" + p.y, p.zh);
+    });
+    if (stage === "loading") {
+      h += '<div class="hit"><div class="hzh" style="color:#94a3b8">查词典…</div></div>';
+    } else if (stage === "dict") {
+      cur.dict = dictHit(text);
+      if (cur.dict) {
+        h += hitHtml(cur.dict.w, (cur.dict.ph ? "/" + cur.dict.ph + "/ · " : "") + "词典", cur.dict.zh);
+      } else {
+        var ws = dictWords(text);
+        if (ws.length) {
+          h += '<div class="hit"><div class="hzh" style="color:#94a3b8;font-size:12px">逐词释义</div></div>';
+          ws.forEach(function (d) { h += hitHtml(d.w, d.ph ? "/" + d.ph + "/" : "", d.zh); });
+        } else {
+          h += '<div class="hit"><div class="hzh">本地词典（6158 词）里也没有。收进生词本，等释义补上。</div></div>';
+        }
+      }
+    } else if (!hits.length) {
+      h += '<div class="hit"><div class="hzh">这不是词库里的搭配，查词典…</div></div>';
     }
     h += '<div class="wrow"><button data-w="say">朗读</button>' +
       '<button class="pri" data-w="save">加入生词本</button>' +
@@ -124,6 +187,16 @@
     el.classList.add("on");
     shownAt = Date.now();
   }
+
+  function show(text) {
+    injectStyle();
+    var hits = lookup(text);
+    var tk = ++curTok;
+    cur = { text: text, hits: hits, dict: null };
+    paint(text, hits, hits.length ? "" : "loading");
+    if (!hits.length) ensureDict(function () { if (tk === curTok) paint(text, hits, "dict"); });
+  }
+
   function textFromSelection() {
     var sel = window.getSelection && window.getSelection();
     if (!sel || sel.rangeCount === 0) return "";

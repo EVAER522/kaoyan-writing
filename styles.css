@@ -180,20 +180,20 @@ h2:first-child{margin-top:0}
 
 /* ---------- 背诵卡片 ---------- */
 .card{
-  background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 18px 16px;
+  background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 16px 14px;
   min-height:clamp(150px,26vh,260px);display:flex;flex-direction:column;justify-content:center;
   box-shadow:var(--shadow);
 }
 .en{font-size:19px;line-height:1.75;letter-spacing:.15px;word-break:break-word}
 .en em{font-style:normal;color:var(--accent);font-weight:600}
-.zh{margin-top:16px;font-size:14.5px;line-height:1.8;color:var(--txt-2);border-top:1px dashed var(--line);padding-top:14px}
+.zh{margin-top:14px;font-size:14px;line-height:1.75;color:var(--txt-2);border-top:1px dashed var(--line);padding-top:12px}
 .zh.hidden{display:none}
-.tips{margin-top:12px;font-size:12.5px;color:var(--warn);line-height:1.7}
+.tips{margin-top:10px;font-size:12px;color:var(--warn);line-height:1.65}
 
 /* 真题例句 */
-.eg{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.eg{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}
 .eg .egt{font-size:11.5px;color:var(--accent-2);letter-spacing:.02em;margin-bottom:6px}
-.eg .egen{font-size:14px;line-height:1.78;color:var(--txt-2)}
+.eg .egen{font-size:13.5px;line-height:1.72;color:var(--txt-2)}
 .eg .egen em.fl{font-style:normal;color:var(--accent);font-weight:500;border-bottom:1px solid var(--accent-line);padding-bottom:1px}
 .eg .egn{font-size:11px;color:var(--dim-2);line-height:1.6;margin-top:8px}
 
@@ -211,7 +211,7 @@ h2:first-child{margin-top:0}
 .btn.bad{color:var(--bad);border-color:var(--bad-line);background:var(--card)}
 .btn.warn{color:var(--warn);border-color:var(--warn-line);background:var(--card)}
 .btn:disabled{opacity:.4;box-shadow:none}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:16px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
 .row.small .btn{padding:9px 10px;font-size:12.5px;flex:none}
 .row.nav .btn{flex:1}
 

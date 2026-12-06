@@ -58,9 +58,9 @@
     var list = R.slice().sort(function (a, b) { return b.y - a.y; });
     var html = segHtml("rv") +
       '<div class="hint" style="margin:0 0 12px">选完三个方案和两个措施再提交，对照的是讲义原版的取舍。</div><div class="list">';
-    list.forEach(function (r, i) {
+    list.forEach(function (r) {
       var done = rec.paper["rv" + r.y + r.ex];
-      html += '<div class="item" data-act="rvopen" data-i="' + i + '">' +
+      html += '<div class="item" data-act="rvopen" data-y="' + r.y + '" data-ex="' + r.ex + '">' +
         '<div class="t"><span>' + r.y + " 年 · " + r.ex + "　" + esc0(topOf(r.y, r.ex)) + "</span>" +
         (done ? '<span class="tag ok">' + done.ok + "/5</span>" : '<span class="tag">未做</span>') + "</div>" +
         '<div class="d">七选三 + 五选' + (r.mn === 1 ? "一（讲义只标了一条）" : "二") + "</div></div>";
@@ -138,17 +138,20 @@
     document.getElementById("sheet").classList.remove("hidden");
   }
 
-  function open(i) {
-    var r = R[i];
+  function openBy(y, ex) {
+    var r = null;
+    for (var i = 0; i < R.length; i++) {
+      if (String(R[i].y) === String(y) && R[i].ex === ex) { r = R[i]; break; }
+    }
     if (!r) return;
-    st = { i: i, r: r, sel: { p: {}, m: {} }, done: false, kind: "rv" };
+    st = { r: r, sel: { p: {}, m: {} }, done: false };
     draw();
   }
 
   window.paperSheet = function (y) {
-    var idx = -1;
-    for (var i = 0; i < R.length; i++) if (String(R[i].y) === String(y)) { idx = i; break; }
-    if (idx >= 0) return open(idx);
+    var hit = null;
+    for (var i = 0; i < R.length; i++) if (String(R[i].y) === String(y)) { hit = R[i]; break; }
+    if (hit) return openBy(hit.y, hit.ex);
     // 没有审题数据的年份，退回原来的详情
     var body = document.querySelector("#sheet .sheet-body");
     body.innerHTML = "<h3>" + y + " 年 · 大作文</h3><div class='hint'>这一年的讲义没有收录审题训练，先按背诵页的开头段＋二三段套。</div>";
@@ -160,7 +163,7 @@
     if (!t) return;
     if (t.getAttribute("data-act") === "rvopen") {
       e.stopPropagation();
-      return open(+t.getAttribute("data-i"));
+      return openBy(t.getAttribute("data-y"), t.getAttribute("data-ex"));
     }
     var a = t.getAttribute("data-rv");
     e.stopPropagation();

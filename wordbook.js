@@ -168,7 +168,8 @@
   function hide() { curTok++; var e = document.getElementById("wp"); if (e) e.classList.remove("on"); }
   function saveWord(text, hits) {
     var key = hits.length ? hits[0].en : String(text).trim();
-    var note = hits.length ? hits[0].zh : (cur.dict ? cur.dict.zh : "（未收录，待补释义）");
+    var note = hits.length ? hits[0].zh
+      : (cur.dict ? cur.dict.zh : (cur.multi ? cur.multi : "（未收录，待补释义）"));
     rec.vocab[key] = { note: note, ts: Date.now(), src: "划词" };
     saveRec();
     toast("已收进生词本");
@@ -197,6 +198,7 @@
         var ws = dictWords(text);
         if (ws.length) {
           h += '<div class="hit"><div class="hzh" style="color:#94a3b8;font-size:12px">逐词释义</div></div>';
+          cur.multi = ws.map(function (d) { return d.w + " " + d.zh.slice(0, 22); }).join("；");
           ws.forEach(function (d) { h += hitHtml(d.w, "", d.zh); });
         } else {
           h += '<div class="hit"><div class="hzh">词典里没有这个词（只收了站内文本的词）。可以收进生词本，释义以后补。</div></div>';
@@ -219,7 +221,7 @@
     injectStyle();
     var hits = lookup(text);
     var tk = ++curTok;
-    cur = { text: text, hits: hits, dict: null };
+    cur = { text: text, hits: hits, dict: null, multi: "" };
     paint(text, hits, hits.length ? "" : "loading");
     if (!hits.length) ensureDict(function (ok) { if (tk === curTok) paint(text, hits, ok ? "dict" : "fail"); });
   }

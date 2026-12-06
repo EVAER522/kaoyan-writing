@@ -178,6 +178,17 @@ function renderPapers() {
   html += '<div class="hint">主题为空的年份是旧题，等从汇总 PDF 逐条录入后再补，不凭印象填。</div>';
   $("#view").innerHTML = html;
 }
+function essayOf(kind, y, ex) {
+  const E = (window.ESSAYS || {})[kind] || [];
+  return E.filter(e => String(e.y) === String(y) && (!ex || e.ex === ex))[0] || null;
+}
+function essayHtml(e) {
+  if (!e) return '<div class="sec"><h4>讲义范文</h4><p class="hint">这一年的讲义没有给范文，只在题目汇总里有题面。</p></div>';
+  return '<div class="sec"><h4>讲义范文 · 约 ' + e.words + ' 词</h4>' +
+    e.en.map(p => "<p>" + esc(p) + "</p>").join("") +
+    (e.zh ? '<details class="trans"><summary>看译文</summary><p>' + esc(e.zh) + "</p></details>" : "") +
+    "</div>";
+}
 function paperSheet(y) {
   const p = (window.PAPERS.big || []).filter(x => x.y == y)[0];
   const body = '<h3>' + p.y + " 年 · 大作文</h3>" +
@@ -185,7 +196,8 @@ function paperSheet(y) {
     '<div class="kv"><b>主题</b><span>' + esc(p.theme || "待补") + "</span></div>" +
     (p.point ? '<div class="kv"><b>题面</b><span>' + esc(p.point) + "</span></div>" : "") +
     (p.branch ? '<div class="kv"><b>走哪套</b><span>' + esc(p.branch) + "</span></div>" : "") +
-    '<div class="hint">下一步：这一页会变成审题训练——你先写主题词、选 3 个论证方案 + 2 个措施，再看讲义里的答案和理由。</div>';
+    '<img class="fig" src="assets/fig/' + p.y + '.jpg" alt="' + esc(p.theme || p.y) + ' 真题图" loading="lazy">' +
+    essayHtml(essayOf("big", y, p.ex || "英一"));
   showSheet(body);
 }
 
@@ -369,7 +381,15 @@ document.addEventListener("click", e => {
   if (a === "sync") return push(true);
   if (a === "pmode") { localStorage.setItem("kw.papermode", t.dataset.m); return renderPapers(); }
   if (a === "paper") return paperSheet(t.dataset.y);
-  if (a === "small") { showSheet("<h3>" + t.dataset.y + " 年 · 小作文</h3><div class='kv'><b>提示</b><span>按动作拆：先判主动作，再判有无次动作，然后从功能句库里配句。</span></div>"); return; }
+  if (a === "small") {
+    const y = t.dataset.y;
+    const p = (window.PAPERS.small || []).filter(x => String(x.y) === String(y))[0] || {};
+    showSheet('<h3>' + y + " 年 · 小作文</h3>" +
+      '<div class="kv"><b>题型</b><span>' + esc(p.type || "待补") + "</span></div>" +
+      '<div class="kv"><b>情景</b><span>' + esc(p.theme || "待补") + "</span></div>" +
+      essayHtml(essayOf("small", y, "英一")));
+    return;
+  }
   if (a === "export") {
     const blob = new Blob([JSON.stringify(rec, null, 2)], { type: "application/json" });
     const link = document.createElement("a");

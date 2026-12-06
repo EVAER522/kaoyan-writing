@@ -434,12 +434,31 @@ function setTab(t) {
   refresh();
 }
 
+/* ---------- 主题 ---------- */
+function curTheme() { return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark"; }
+var ICON_SUN = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4.1"/><path d="M12 3.4v2.1M12 18.5v2.1M3.4 12h2.1M18.5 12h2.1M5.9 5.9l1.5 1.5M16.6 16.6l1.5 1.5M18.1 5.9l-1.5 1.5M7.4 16.6l-1.5 1.5"/></svg>';
+var ICON_MOON = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.4 8.4 0 1 0 10.2 10.2Z"/></svg>';
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  const b = document.getElementById("themeBtn");
+  if (b) { b.innerHTML = t === "light" ? ICON_MOON : ICON_SUN; b.title = t === "light" ? "切到深色" : "切到明亮"; }
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute("content", t === "light" ? "#f5f7fb" : "#0e1014");
+}
+
 /* ---------- 事件 ---------- */
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-act],[data-tab]");
   if (!t) { if (e.target.id === "sheet") closeSheet(); return; }
   if (t.dataset.tab) return setTab(t.dataset.tab);
   const a = t.dataset.act;
+  if (a === "theme") {
+    const n = curTheme() === "light" ? "dark" : "light";
+    localStorage.setItem("kw.theme", n);
+    applyTheme(n);
+    toast(n === "light" ? "明亮模式" : "深色模式");
+    return;
+  }
   if (a === "open") return openCard(t.dataset.id);
   if (a === "back") { cardState = null; return renderBack(); }
   if (a === "nav") { return stepCard(+t.dataset.d); }
@@ -542,5 +561,6 @@ window.addEventListener("pagehide", () => { if (cfg.token && cfg.user) { saveRec
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cfg.token) pull(true); });
 
 loadRec();
+applyTheme(curTheme());
 renderBack();
 if (cfg.token) pull(true);

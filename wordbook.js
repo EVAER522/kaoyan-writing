@@ -92,33 +92,35 @@
   function injectStyle() {
     if (document.getElementById("wpStyle")) return;
     var css = [
-      "#wp{position:fixed;left:0;right:0;bottom:0;z-index:60;background:#111827;color:#f9fafb;",
-      "border-radius:16px 16px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));",
-      "box-shadow:0 -10px 30px rgba(0,0,0,.4);transform:translateY(115%);transition:transform .18s ease}",
+      "#wp{position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--card);color:var(--txt);",
+      "border-top:1px solid var(--line);",
+      "border-radius:18px 18px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));",
+      "box-shadow:var(--shadow-lg);transform:translateY(115%);transition:transform .18s ease}",
       "#wp.on{transform:translateY(0)}",
-      "#wp .wph{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#9ca3af;margin-bottom:6px}",
-      "#wp .wph b{color:#e5e7eb;font-weight:500}",
-      "#wp .hit{padding:8px 0;border-bottom:1px solid #1f2937}",
+      "#wp .wph{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--dim);margin-bottom:6px}",
+      "#wp .wph b{color:var(--txt);font-weight:500}",
+      "#wp .hit{padding:8px 0;border-bottom:1px solid var(--line)}",
       "#wp .hit:last-of-type{border-bottom:0}",
       "#wp .hen{font-size:16px;font-weight:600;line-height:1.4}",
-      "#wp .hzh{font-size:13px;color:#cbd5e1;margin-top:2px}",
-      "#wp .htag{font-size:11px;color:#93c5fd;margin-left:6px;font-weight:400}",
+      "#wp .hzh{font-size:13px;color:var(--txt-2);margin-top:2px}",
+      "#wp .htag{font-size:11px;color:var(--accent-2);margin-left:6px;font-weight:400}",
       "#wp .wrow{display:flex;gap:8px;margin-top:12px}",
-      "#wp .wrow button{flex:1;padding:9px 6px;border-radius:10px;border:1px solid #374151;",
-      "background:#1f2937;color:#e5e7eb;font-size:13px;font-family:inherit}",
-      "#wp .wrow button.pri{background:#2563eb;border-color:#2563eb;color:#fff}",
-      ".phr-q{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #d7dbe2;font-size:15px;font-family:inherit}",
-      ".phr-g{margin:18px 0 6px;font-size:13px;color:#667085;letter-spacing:.02em}",
-      ".phr-i{display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-bottom:1px solid #eceef2}",
+      "#wp .wrow button{flex:1;padding:9px 6px;border-radius:12px;border:1px solid var(--line);",
+      "background:var(--card-2);color:var(--txt);font-size:13px;font-family:inherit}",
+      "#wp .wrow button.pri{background:var(--accent-grad);border-color:transparent;color:#fff;font-weight:600}",
+      ".phr-q{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);",
+      "background:var(--input);color:var(--txt);font-size:15px;font-family:inherit}",
+      ".phr-g{margin:18px 0 6px;font-size:13px;color:var(--dim);letter-spacing:.02em}",
+      ".phr-i{display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}",
       ".phr-i .b{flex:1;min-width:0}",
       ".phr-i .pe{font-size:15px;line-height:1.45;word-break:break-word}",
-      ".phr-i .pz{font-size:13px;color:#667085;margin-top:3px}",
-      ".phr-i .pm{font-size:11px;color:#98a2b3;margin-top:3px}",
-      ".phr-i .st{background:none;border:0;font-size:19px;line-height:1;padding:2px 4px;color:#c48a12}",
+      ".phr-i .pz{font-size:13px;color:var(--dim);margin-top:3px}",
+      ".phr-i .pm{font-size:11px;color:var(--dim-2);margin-top:3px}",
+      ".phr-i .st{background:none;border:0;font-size:19px;line-height:1;padding:2px 4px;color:var(--warn)}",
       ".phr-k{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:6px;vertical-align:1px}",
-      ".phr-k.k1{background:#e8f0ff;color:#1d4ed8}",
-      ".phr-k.k2{background:#eaf7ee;color:#177245}",
-      ".phr-k.k3{background:#f4f0ff;color:#5b34c4}"
+      ".phr-k.k1{background:var(--accent-weak);color:var(--accent-2)}",
+      ".phr-k.k2{background:var(--ok-bg);color:var(--ok)}",
+      ".phr-k.k3{background:var(--panel);color:var(--txt-2)}"
     ].join("");
     var s = document.createElement("style");
     s.id = "wpStyle";
@@ -189,7 +191,7 @@
       h += hitHtml(p.en, p.k + "·" + p.y, p.zh);
     });
     if (stage === "loading") {
-      h += '<div class="hit"><div class="hzh" style="color:#94a3b8">查词典…</div></div>';
+      h += '<div class="hit"><div class="hzh">查词典…</div></div>';
     } else if (stage === "dict") {
       cur.dict = dictHit(text);
       if (cur.dict) {
@@ -197,7 +199,7 @@
       } else {
         var ws = dictWords(text);
         if (ws.length) {
-          h += '<div class="hit"><div class="hzh" style="color:#94a3b8;font-size:12px">逐词释义</div></div>';
+          h += '<div class="hit"><div class="hzh" style="font-size:12px">逐词释义</div></div>';
           cur.multi = ws.map(function (d) { return d.w + " " + d.zh.slice(0, 22); }).join("；");
           ws.forEach(function (d) { h += hitHtml(d.w, "", d.zh); });
         } else {

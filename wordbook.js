@@ -60,10 +60,16 @@
     }
     return out;
   }
+  var INFLECT = /的(复数|过去式|过去分词|现在分词|第三人称单数)/;
   function dictOne(w) {
+    var exact = DICT[w];
+    if (exact && !INFLECT.test(exact.zh)) return exact;
     var cand = lemmas(w);
-    for (var i = 0; i < cand.length; i++) if (DICT[cand[i]]) return DICT[cand[i]];
-    return null;
+    for (var i = 1; i < cand.length; i++) {
+      var hit = DICT[cand[i]];
+      if (hit && !INFLECT.test(hit.zh)) return hit;
+    }
+    return exact || null;
   }
   function dictHit(text) {
     if (!DICT) return null;
@@ -76,7 +82,7 @@
     if (!DICT) return [];
     var ws = wordsOf(text), out = [], seen = {};
     for (var i = 0; i < ws.length && out.length < 8; i++) {
-      var w = cleanWord(ws[i]), hit = DICT[w] || dictOne(w);
+      var w = cleanWord(ws[i]), hit = dictOne(w);
       if (!hit || seen[w]) continue;
       seen[w] = 1; out.push(hit);
     }

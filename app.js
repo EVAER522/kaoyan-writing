@@ -111,11 +111,10 @@ function drawCard() {
   const r = rec.card[key] || { n: 0, w: 0 };
   const masked = localStorage.getItem("kw.mask") === "1";
   const first = cardState.i === 0, last = cardState.i === b.sentences.length - 1;
-  const done = rec.card[key] ? '<span class="tag ok">已背</span>' : "";
   const ni = blockIdx(b.id) + 1;
   $("#view").innerHTML =
     '<div class="mini"><span data-act="back">‹ 返回</span>' +
-      '<span class="mid">' + esc(b.title) + "　" + (cardState.i + 1) + "/" + b.sentences.length + done + "</span>" +
+      '<span class="mid">' + esc(b.title) + "　" + (cardState.i + 1) + "/" + b.sentences.length + "</span>" +
       (ni < BLOCKS.length ? '<span data-act="blk" data-d="1">下一组 ›</span>' : "<span></span>") + "</div>" +
     '<div class="dots">' + b.sentences.map(function (x, ix) {
       const on = ix === cardState.i, dn = rec.card[b.id + "#" + ix];
@@ -129,7 +128,7 @@ function drawCard() {
     '<button class="btn" data-act="all">这一组 ' + b.sentences.length + " 句</button>" +
     '<button class="btn" data-act="nav" data-d="1"' + (last ? " disabled" : "") + ">下一句 ›</button></div>" +
     '<div class="row"><button class="btn bad" data-act="grade" data-g="0">不会</button><button class="btn warn" data-act="grade" data-g="1">模糊</button><button class="btn primary" data-act="grade" data-g="2">会了</button></div>' +
-    '<div class="hint">左右滑动也能翻句；「上一句 / 下一句」只是看，不记成绩。背过 ' + r.n + " 次，错 " + r.w + " 次。没把握就选「不会」，它会在这一轮末尾再来一次。</div>";
+    '<div class="hint">左右滑动 / ←→ 翻句，不计成绩　·　背过 ' + r.n + " 次，错 " + r.w + " 次。没把握选「不会」，本组末尾会再出现一次。</div>";
 }
 function stepCard(d) {
   if (!cardState) return;
@@ -158,8 +157,7 @@ function showDone() {
     '<div class="card"><div class="en" style="font-size:19px;line-height:1.7">这一组 ' + b.sentences.length + ' 句都过了一轮</div>' +
     '<div class="tips">想再看一遍点「再来一轮」；想接着往后翻，直接进下一组。</div></div>' +
     '<div class="row"><button class="btn" data-act="restart">再来一轮</button>' +
-    (next ? '<button class="btn primary" data-act="blk" data-d="1">下一组：' + esc(next.title) + "</button>" : '<button class="btn primary" data-act="back">回到列表</button>') + "</div>" +
-    '<div class="row small"><button class="btn" data-act="back">回列表</button></div>';
+    (next ? '<button class="btn primary" data-act="blk" data-d="1">下一组：' + esc(next.title) + "</button>" : '<button class="btn primary" data-act="back">回到列表</button>') + "</div>"; 
 }
 function listBlock() {
   const b = blockById(cardState.id);

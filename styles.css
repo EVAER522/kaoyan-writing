@@ -28,7 +28,7 @@ h2:first-child{margin-top:0}
 .tag{font-size:11px;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
 .tag.ok{color:#7fd6a5;border-color:#25543a}
 .tag.todo{color:#c9a86a;border-color:#4a3d22}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 18px 16px;min-height:44vh;
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 18px 16px;min-height:clamp(150px,26vh,260px);
   display:flex;flex-direction:column;justify-content:center}
 .en{font-size:19px;line-height:1.75;letter-spacing:.2px;word-break:break-word}
 .en em{font-style:normal;color:var(--accent)}

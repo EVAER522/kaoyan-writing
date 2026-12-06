@@ -160,8 +160,10 @@ function renderPapers() {
   if (mode === "big") {
     html += '<div class="list">';
     P.big.slice().reverse().forEach(p => {
+      const hasEssay = !!essayOf("big", p.y, "英一");
       html += '<div class="item" data-act="paper" data-y="' + p.y + '">' +
         '<div class="t"><span>' + p.y + "　" + esc(p.theme || "待补") + "</span>" +
+        (hasEssay ? '<span class="tag">范文</span>' : "") +
         (p.todo ? '<span class="tag todo">待补</span>' : '<span class="tag ok">' + esc(p.form) + "</span>") + "</div>" +
         '<div class="d">' + esc(p.form) + (p.point ? "　·　" + esc(p.point) : "") + "</div></div>";
     });
@@ -170,7 +172,8 @@ function renderPapers() {
     html += '<div class="list">';
     P.small.slice().reverse().forEach(p => {
       html += '<div class="item" data-act="small" data-y="' + p.y + '">' +
-        '<div class="t"><span>' + p.y + "　" + esc(p.type) + "</span></div>" +
+        '<div class="t"><span>' + p.y + "　" + esc(p.type) + "</span>" +
+        (essayOf("small", p.y, "英一") ? '<span class="tag">范文</span>' : "") + "</div>" +
         '<div class="d">' + esc(p.theme || "题面待补") + "</div></div>";
     });
     html += "</div>";

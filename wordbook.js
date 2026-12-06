@@ -3,6 +3,7 @@
   var P = (window.PHRASES || []).slice();
   var phrQ = "";
   var cur = { text: "", hits: [] };
+  var shownAt = 0;
 
   function norm(s) {
     return String(s).toLowerCase()
@@ -12,7 +13,7 @@
       .trim();
   }
   var IDX = P.map(function (p) {
-    return { p: p, k: norm(p.en), w: p.en.split(/\s+/).length };
+    return { p: p, k: norm(p.en) };
   }).sort(function (a, b) { return b.k.length - a.k.length; });
 
   function injectStyle() {
@@ -52,26 +53,25 @@
     document.head.appendChild(s);
   }
 
-  /* ---------- 查词 ---------- */
+  /* ---------- 查词：完全命中在前，其次包含关系 ---------- */
   function lookup(text) {
     var t = norm(text);
     if (!t || t.length < 2) return [];
-    var out = [], seen = {};
+    var exact = [], part = [], seen = {};
     for (var i = 0; i < IDX.length; i++) {
       var it = IDX[i], k = it.k;
       if (k.length < 3) continue;
-      var hit = false;
-      if (k === t) hit = true;
-      else if ((" " + t + " ").indexOf(" " + k + " ") > -1) hit = true;
-      else if (t.length >= 4 && (" " + k + " ").indexOf(" " + t + " ") > -1) hit = true;
-      if (!hit) continue;
+      var bucket = null;
+      if (k === t) bucket = exact;
+      else if ((" " + t + " ").indexOf(" " + k + " ") > -1) bucket = part;
+      else if (t.length >= 4 && (" " + k + " ").indexOf(" " + t + " ") > -1) bucket = part;
+      if (!bucket) continue;
       var key = it.p.en.toLowerCase();
       if (seen[key]) continue;
       seen[key] = 1;
-      out.push(it.p);
-      if (out.length >= 5) break;
+      bucket.push(it.p);
     }
-    return out;
+    return exact.concat(part).slice(0, 5);
   }
 
   /* ---------- 划词面板 ---------- */
@@ -122,6 +122,7 @@
       '<button data-w="close">关闭</button></div>';
     el.innerHTML = h;
     el.classList.add("on");
+    shownAt = Date.now();
   }
   function textFromSelection() {
     var sel = window.getSelection && window.getSelection();
@@ -143,22 +144,32 @@
   }
   document.addEventListener("mouseup", onUp);
   document.addEventListener("touchend", onUp);
+  // 点面板以外的地方收起（刚弹出的 300ms 内不响应，避免同一次点选立刻关掉）
+  document.addEventListener("click", function (e) {
+    var p = document.getElementById("wp");
+    if (!p || !p.classList.contains("on")) return;
+    if (Date.now() - shownAt < 300) return;
+    if (e.target.closest && e.target.closest("#wp")) return;
+    hide();
+  }, true);
 
   /* ---------- 词库页 ---------- */
-  function renderPhr() {
+  function kcls(k) { return k === "核心" ? "k1" : (k === "扩展" ? "k3" : "k2"); }
+
+  function matchList() {
     var q = phrQ.trim().toLowerCase();
-    var list = P.filter(function (p) {
-      if (!q) return true;
+    if (!q) return P;
+    return P.filter(function (p) {
       return p.en.toLowerCase().indexOf(q) > -1 || p.zh.indexOf(q) > -1;
     });
-    var html = '<h2>词库<span style="float:right;font-weight:400;font-size:13px">' + list.length + " 条</span></h2>" +
-      '<input class="phr-q" id="phrQ" placeholder="搜中文或英文，如 满意度 / benefit" value="' + esc(phrQ) + '">';
+  }
+
+  function listHTML() {
+    var list = matchList();
     if (!list.length) {
-      html += '<div class="hint" style="margin-top:16px">没找到。换个词试试，或到背诵页划词收录。</div>';
-      document.getElementById("view").innerHTML = html;
-      return;
+      return '<div class="hint" style="margin-top:16px">没找到。换个词试试，或到背诵页划词收录。</div>';
     }
-    var groups = {}, order = [];
+    var groups = {}, order = [], html = "";
     list.forEach(function (p) {
       if (!groups[p.top]) { groups[p.top] = []; order.push(p.top); }
       groups[p.top].push(p);
@@ -174,9 +185,15 @@
           '<button class="st" data-star="' + esc(p.en) + '">' + star + "</button></div>";
       });
     });
-    document.getElementById("view").innerHTML = html;
+    return html;
   }
-  function kcls(k) { return k === "核心" ? "k1" : (k === "扩展" ? "k3" : "k2"); }
+
+  function renderPhr() {
+    var view = document.getElementById("view");
+    view.innerHTML = '<h2>词库<span id="phrN" style="float:right;font-weight:400;font-size:13px">' + matchList().length + " 条</span></h2>" +
+      '<input class="phr-q" id="phrQ" placeholder="搜中文或英文，如 满意度 / benefit" value="' + esc(phrQ) + '">' +
+      '<div id="phrList">' + listHTML() + "</div>";
+  }
 
   function addTab() {
     var nav = document.getElementById("tabs");
@@ -199,13 +216,14 @@
       return _refresh();
     };
 
+    // 只更新列表，不重建输入框，避免打字时元素被替换导致输入中断
     document.getElementById("view").addEventListener("input", function (e) {
       if (e.target.id !== "phrQ") return;
       phrQ = e.target.value;
-      var pos = e.target.selectionStart;
-      renderPhr();
-      var q = document.getElementById("phrQ");
-      if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (err) {} }
+      var box = document.getElementById("phrList");
+      if (box) box.innerHTML = listHTML();
+      var n = document.getElementById("phrN");
+      if (n) n.textContent = matchList().length + " 条";
     });
 
     document.getElementById("view").addEventListener("click", function (e) {
@@ -225,9 +243,6 @@
       var row = e.target.closest("[data-say]");
       if (row) return speak(row.getAttribute("data-say"));
     });
-
-    var v = document.getElementById("view");
-    if (v && !v.querySelector("#phrQ") && typeof tab !== "undefined" && tab === "phr") renderPhr();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

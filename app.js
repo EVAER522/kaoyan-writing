@@ -1,0 +1,386 @@
+/* 背作文 · 考研英语一
+ * 纯静态，无框架无构建。数据在 data/*.js，个人记录写 logs/<user>.json。
+ */
+const OWNER = "EVAER522";
+const REPO = "kaoyan-writing";
+const BRANCH = "main";
+const VER = "20261206a";
+
+const BLOCKS = [].concat(window.TPL_DRAWING || [], window.TPL_CHART || [], window.TPL_LETTER || []);
+const GROUP = [
+  { key: "drawing", name: "图画作文", hint: "开头段 3 种 + 二三段 3 类" },
+  { key: "chart", name: "图表作文", hint: "开头段 7 种 + 成因 + 结尾 2 种" },
+  { key: "letter", name: "小作文", hint: "首段 3 种 + 尾段 2 种" }
+];
+
+let cfg = readJSON("kw.cfg", { user: "", token: "", daily: 8, users: [] });
+let rec = emptyRec();
+let cardState = null;
+let tab = "back";
+
+function $(s, r) { return (r || document).querySelector(s); }
+function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function readJSON(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.add("hidden"), 1800);
+}
+function emptyRec() {
+  return { u: "", updated: 0, card: {}, paper: {}, vocab: {}, fav: {}, favDel: {}, sess: [], brk: null, set: { daily: 8, ts: 0 } };
+}
+function recKey() { return "kw.rec." + (cfg.user || "anon"); }
+function loadRec() {
+  rec = readJSON(recKey(), emptyRec());
+  rec.u = cfg.user;
+  ["card", "paper", "vocab", "fav", "favDel"].forEach(k => { if (!rec[k]) rec[k] = {}; });
+  if (!rec.sess) rec.sess = [];
+  if (!rec.set) rec.set = { daily: cfg.daily || 8, ts: 0 };
+}
+function saveRec(touch) {
+  if (touch !== false) rec.updated = Date.now();
+  writeJSON(recKey(), rec);
+  if (touch !== false) schedulePush();
+}
+function today() { return new Date().toISOString().slice(0, 10); }
+
+function blockById(id) { return BLOCKS.filter(b => b.id === id)[0]; }
+function enHTML(s, mask) {
+  let out = esc(s).replace(/\{\{([^}]+)\}\}/g, (m, p) => "<em>{" + p + "}</em>");
+  if (mask) out = maskEn(out);
+  return out;
+}
+function maskEn(html) {
+  return html.split(/(<[^>]+>)/).map(seg => {
+    if (seg.charAt(0) === "<") return seg;
+    return seg.replace(/[A-Za-z][A-Za-z'’-]*/g, w => (w.length <= 2 ? w : w.charAt(0) + "·".repeat(w.length - 1)));
+  }).join("");
+}
+function blockDone(b) {
+  return b.sentences.filter((s, i) => rec.card[b.id + "#" + i] && rec.card[b.id + "#" + i].n > 0).length;
+}
+
+function renderBack() {
+  const v = $("#view");
+  if (!cfg.user) return renderWelcome();
+  const total = BLOCKS.reduce((a, b) => a + b.sentences.length, 0);
+  const done = BLOCKS.reduce((a, b) => a + blockDone(b), 0);
+  let html = '<div class="progress"><span>共 ' + total + ' 句，已背 ' + done + ' 句</span><span>' + pct(done, total) + '%</span></div>';
+  GROUP.forEach(g => {
+    const bs = BLOCKS.filter(b => b.type === g.key);
+    const all = bs.reduce((a, b) => a + b.sentences.length, 0);
+    const d = bs.reduce((a, b) => a + blockDone(b), 0);
+    html += '<h2>' + g.name + '<span style="float:right;font-weight:400">' + d + "/" + all + "</span></h2>";
+    html += '<div class="list">';
+    bs.forEach(b => {
+      const dd = blockDone(b), t = b.sentences.length;
+      html += '<div class="item" data-act="open" data-id="' + b.id + '">' +
+        '<div class="t"><span>' + esc(b.title) + '</span><span class="tag">' + dd + "/" + t + "</span></div>" +
+        '<div class="d">' + esc(b.when || "") + "</div>" +
+        '<div class="bar"><i style="width:' + pct(dd, t) + '%"></i></div></div>';
+    });
+    html += "</div>";
+  });
+  v.innerHTML = html;
+}
+function pct(a, b) { return b ? Math.round(a * 100 / b) : 0; }
+
+function renderWelcome() {
+  $("#view").innerHTML =
+    '<h2>先起个名字</h2>' +
+    '<div class="item"><div class="d">名字只用来区分进度，随便填，比如「小李」。换设备时输入同一个名字和同步码就能接着背。</div>' +
+    '<label class="f">昵称</label><input id="nameIn" placeholder="小李">' +
+    '<div class="row"><button class="btn primary" data-act="setname">开始</button></div></div>' +
+    '<div class="hint">数据默认存在本机。想跨设备同步，再到「我的」里填一次 GitHub 令牌。</div>';
+}
+
+function openCard(id) {
+  cardState = { id: id, i: 0, queue: null };
+  drawCard();
+}
+function drawCard() {
+  const b = blockById(cardState.id);
+  const s = b.sentences[cardState.i];
+  const key = b.id + "#" + cardState.i;
+  const r = rec.card[key] || { n: 0, w: 0 };
+  const masked = localStorage.getItem("kw.mask") === "1";
+  $("#view").innerHTML =
+    '<div class="mini"><span data-act="back">‹ 返回</span><span>' + esc(b.title) + "　" + (cardState.i + 1) + "/" + b.sentences.length + "</span></div>" +
+    '<div class="card"><div class="en">' + enHTML(s.en, masked) + "</div>" +
+    '<div class="zh hidden">' + esc(s.zh) + "</div>" +
+    (s.tips ? '<div class="tips">' + esc(s.tips) + "</div>" : "") + "</div>" +
+    '<div class="row small"><button class="btn" data-act="zh">看中文</button><button class="btn" data-act="mask">' + (masked ? "恢复原文" : "首字母渐隐") + '</button><button class="btn" data-act="speak">朗读</button><button class="btn" data-act="fav">' + (rec.fav[key] ? "★" : "☆") + "</button></div>" +
+    '<div class="row"><button class="btn bad" data-act="grade" data-g="0">不会</button><button class="btn warn" data-act="grade" data-g="1">模糊</button><button class="btn primary" data-act="grade" data-g="2">会了</button></div>' +
+    '<div class="hint">背过 ' + r.n + " 次，错 " + r.w + " 次。没把握就选「不会」，它会在这一轮末尾再来一次。</div>";
+}
+function gradeCard(g) {
+  const b = blockById(cardState.id), key = b.id + "#" + cardState.i;
+  const r = rec.card[key] || { n: 0, w: 0, ts: 0 };
+  r.n += 1; if (g === 0) r.w += 1; r.ts = Date.now();
+  rec.card[key] = r;
+  logSession(1);
+  if (g === 0) { cardState.queue = cardState.queue || []; cardState.queue.push(cardState.i); }
+  nextCard();
+}
+function nextCard() {
+  const b = blockById(cardState.id);
+  if (cardState.queue && cardState.queue.length) { cardState.i = cardState.queue.shift(); return drawCard(); }
+  if (cardState.i < b.sentences.length - 1) { cardState.i += 1; return drawCard(); }
+  saveRec();
+  toast("这一组背完了");
+  cardState = null; renderBack();
+}
+function logSession(n) {
+  const d = today(), last = rec.sess[rec.sess.length - 1];
+  if (last && last.d === d) { last.n += n; last.ts = Date.now(); }
+  else rec.sess.push({ d: d, n: n, ts: Date.now() });
+  if (rec.sess.length > 300) rec.sess = rec.sess.slice(-300);
+  saveRec();
+}
+function speak(text) {
+  if (!window.speechSynthesis) return toast("这台设备不支持朗读");
+  const u = new SpeechSynthesisUtterance(text.replace(/\{\{[^}]+\}\}/g, "").replace(/\s+/g, " "));
+  u.lang = "en-US"; u.rate = 0.9;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+
+function renderPapers() {
+  const mode = localStorage.getItem("kw.papermode") || "big";
+  const P = window.PAPERS || { big: [], small: [] };
+  let html = '<div class="row small" style="margin:0 0 14px">' +
+    '<button class="btn ' + (mode === "big" ? "primary" : "") + '" data-act="pmode" data-m="big">大作文</button>' +
+    '<button class="btn ' + (mode === "small" ? "primary" : "") + '" data-act="pmode" data-m="small">小作文</button></div>';
+  if (mode === "big") {
+    html += '<div class="list">';
+    P.big.slice().reverse().forEach(p => {
+      html += '<div class="item" data-act="paper" data-y="' + p.y + '">' +
+        '<div class="t"><span>' + p.y + "　" + esc(p.theme || "待补") + "</span>" +
+        (p.todo ? '<span class="tag todo">待补</span>' : '<span class="tag ok">' + esc(p.form) + "</span>") + "</div>" +
+        '<div class="d">' + esc(p.form) + (p.point ? "　·　" + esc(p.point) : "") + "</div></div>";
+    });
+    html += "</div>";
+  } else {
+    html += '<div class="list">';
+    P.small.slice().reverse().forEach(p => {
+      html += '<div class="item" data-act="small" data-y="' + p.y + '">' +
+        '<div class="t"><span>' + p.y + "　" + esc(p.type) + "</span></div>" +
+        '<div class="d">' + esc(p.theme || "题面待补") + "</div></div>";
+    });
+    html += "</div>";
+  }
+  html += '<div class="hint">主题为空的年份是旧题，等从汇总 PDF 逐条录入后再补，不凭印象填。</div>';
+  $("#view").innerHTML = html;
+}
+function paperSheet(y) {
+  const p = (window.PAPERS.big || []).filter(x => x.y == y)[0];
+  const body = '<h3>' + p.y + " 年 · 大作文</h3>" +
+    '<div class="kv"><b>形式</b><span>' + esc(p.form) + "</span></div>" +
+    '<div class="kv"><b>主题</b><span>' + esc(p.theme || "待补") + "</span></div>" +
+    (p.point ? '<div class="kv"><b>题面</b><span>' + esc(p.point) + "</span></div>" : "") +
+    (p.branch ? '<div class="kv"><b>走哪套</b><span>' + esc(p.branch) + "</span></div>" : "") +
+    '<div class="hint">下一步：这一页会变成审题训练——你先写主题词、选 3 个论证方案 + 2 个措施，再看讲义里的答案和理由。</div>';
+  showSheet(body);
+}
+
+function renderWords() {
+  const ws = Object.keys(rec.vocab);
+  if (!ws.length) {
+    $("#view").innerHTML = '<h2>生词本</h2><div class="item"><div class="d">还空着。背句子时选中一个词或搭配，这里会自动收进来（划词功能在 M3 做）。</div></div>';
+    return;
+  }
+  $("#view").innerHTML = '<h2>生词本 · ' + ws.length + '</h2><div class="list">' +
+    ws.map(w => '<div class="item"><div class="t"><span>' + esc(w) + '</span></div>' +
+      '<div class="d">' + esc((rec.vocab[w].note || "")) + '</div></div>').join("") + "</div>";
+}
+function renderMe() {
+  $("#view").innerHTML =
+    '<h2>我的</h2>' +
+    '<div class="item"><div class="t"><span>昵称</span><span class="tag">' + esc(cfg.user || "未设置") + "</span></div>" +
+    '<div class="row"><button class="btn" data-act="setname">改昵称</button><button class="btn" data-act="switch">切换用户</button></div></div>' +
+    '<div class="item"><div class="t"><span>每天背几句</span></div><input id="dailyIn" type="number" min="1" value="' + (cfg.daily || 8) + '">' +
+    '<div class="row"><button class="btn primary" data-act="savedaily">保存</button></div></div>' +
+    '<div class="item"><div class="t"><span>同步</span><span class="tag" id="syncState">' + (cfg.token ? "已配置" : "未配置") + "</span></div>" +
+    '<label class="f">GitHub 令牌（只存本机）</label><input id="tokIn" type="password" placeholder="github_pat_..." value="' + (cfg.token ? cfg.token : "") + '">' +
+    '<div class="hint">fine-grained token，只勾 Contents: Read and write，只选 ' + OWNER + "/" + REPO + "。粘裸字符串，不要带 Bearer 和引号。</div>" +
+    '<div class="row"><button class="btn" data-act="savetoken">保存令牌</button><button class="btn primary" data-act="sync">立即同步</button></div></div>' +
+    '<div class="item"><div class="t"><span>数据</span></div>' +
+    '<div class="row"><button class="btn" data-act="export">导出 JSON</button><button class="btn" data-act="import">导入 JSON</button></div>' +
+    '<div class="hint">已记录 ' + Object.keys(rec.card).length + " 张卡、" + Object.keys(rec.vocab).length + " 个生词。版本 " + VER + "</div></div>";
+}
+
+let pushTimer = null;
+function schedulePush() {
+  if (!cfg.token || !cfg.user) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(push, 1500);
+}
+function b64enc(str) { return btoa(unescape(encodeURIComponent(str))); }
+function b64dec(b64) { return decodeURIComponent(escape(atob(b64.replace(/\n/g, "")))); }
+
+async function apiGet(path) {
+  const r = await fetch("https://api.github.com/repos/" + OWNER + "/" + REPO + "/contents/" + encodeURI(path) + "?ref=" + BRANCH,
+    { headers: { Authorization: "token " + cfg.token, Accept: "application/vnd.github+json" }, cache: "no-store" });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error("read " + r.status);
+  const j = await r.json();
+  return { text: b64dec(j.content), sha: j.sha };
+}
+async function apiPut(path, text, sha, msg) {
+  const body = { message: msg, content: b64enc(text), branch: BRANCH };
+  if (sha) body.sha = sha;
+  const r = await fetch("https://api.github.com/repos/" + OWNER + "/" + REPO + "/contents/" + encodeURI(path),
+    { method: "PUT", headers: { Authorization: "token " + cfg.token, Accept: "application/vnd.github+json", "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return r;
+}
+
+function mergeRec(a, b) {
+  const out = a;
+  ["card", "paper", "vocab"].forEach(k => {
+    const m = b[k] || {};
+    Object.keys(m).forEach(id => {
+      const x = out[k][id], y = m[id];
+      if (!x || (y.ts || 0) > (x.ts || 0) || ((y.ts || 0) === (x.ts || 0) && (y.n || 0) > (x.n || 0))) out[k][id] = y;
+    });
+  });
+  Object.keys(b.fav || {}).forEach(id => { if (!out.favDel[id] || out.favDel[id] < b.fav[id]) out.fav[id] = Math.max(out.fav[id] || 0, b.fav[id]); });
+  Object.keys(b.favDel || {}).forEach(id => { out.favDel[id] = Math.max(out.favDel[id] || 0, b.favDel[id]); });
+  Object.keys(out.fav).forEach(id => { if (out.favDel[id] && out.favDel[id] >= out.fav[id]) delete out.fav[id]; });
+  const seen = {};
+  out.sess = (out.sess || []).concat(b.sess || []).filter(s => (seen[s.ts] ? false : (seen[s.ts] = 1))).sort((x, y) => x.ts - y.ts).slice(-300);
+  if (b.brk && (!out.brk || (b.brk.t || 0) > (out.brk.t || 0))) out.brk = b.brk;
+  if (b.set && (b.set.ts || 0) > ((out.set && out.set.ts) || 0)) out.set = b.set;
+  out.updated = Math.max(out.updated || 0, b.updated || 0);
+  return out;
+}
+
+async function pull(silent) {
+  if (!cfg.token || !cfg.user) { if (!silent) toast("先去「我的」填令牌"); return; }
+  const path = "logs/" + encodeURIComponent(cfg.user) + ".json";
+  try {
+    const remote = await apiGet(path);
+    if (remote && remote.text) {
+      const rj = JSON.parse(remote.text);
+      mergeRec(rec, rj);
+      writeJSON(recKey(), rec);
+      refresh();
+    }
+    if (!silent) toast("已同步");
+  } catch (e) {
+    if (!silent) toast("读取失败：" + e.message);
+  }
+}
+async function push(force) {
+  if (!cfg.token || !cfg.user) return;
+  const path = "logs/" + encodeURIComponent(cfg.user) + ".json";
+  try {
+    let cur = await apiGet(path);
+    if (cur && cur.text) { try { mergeRec(rec, JSON.parse(cur.text)); } catch (e) {} }
+    saveRecLocalOnly();
+    let r = await apiPut(path, JSON.stringify(rec), cur ? cur.sha : null, "sync " + cfg.user + " " + new Date().toISOString());
+    if (r.status === 409) {
+      cur = await apiGet(path);
+      if (cur && cur.text) { try { mergeRec(rec, JSON.parse(cur.text)); } catch (e) {} }
+      saveRecLocalOnly();
+      r = await apiPut(path, JSON.stringify(rec), cur ? cur.sha : null, "sync(retry) " + cfg.user);
+    }
+    if (!r.ok && r.status === 401) toast("令牌失效，已转本地模式");
+    else if (!r.ok) toast("写入失败 " + r.status);
+    else if (force) toast("已上传");
+  } catch (e) { if (force) toast("写入失败：" + e.message); }
+}
+function saveRecLocalOnly() { writeJSON(recKey(), rec); }
+
+function showSheet(html) { const s = $("#sheet"); $(".sheet-body", s).innerHTML = html; s.classList.remove("hidden"); }
+function closeSheet() { $("#sheet").classList.add("hidden"); }
+function refresh() {
+  if (tab === "back") (cardState ? drawCard() : renderBack());
+  else if (tab === "papers") renderPapers();
+  else if (tab === "words") renderWords();
+  else renderMe();
+}
+function setTab(t) {
+  tab = t; cardState = null;
+  $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  refresh();
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-act],[data-tab]");
+  if (!t) { if (e.target.id === "sheet") closeSheet(); return; }
+  if (t.dataset.tab) return setTab(t.dataset.tab);
+  const a = t.dataset.act;
+  if (a === "open") return openCard(t.dataset.id);
+  if (a === "back") { cardState = null; return renderBack(); }
+  if (a === "zh") { $(".zh").classList.toggle("hidden"); return; }
+  if (a === "mask") {
+    const now = localStorage.getItem("kw.mask") === "1";
+    localStorage.setItem("kw.mask", now ? "0" : "1");
+    return drawCard();
+  }
+  if (a === "speak") {
+    const b = blockById(cardState.id), s = b.sentences[cardState.i];
+    return speak(s.en);
+  }
+  if (a === "fav") {
+    const b = blockById(cardState.id), key = b.id + "#" + cardState.i;
+    if (rec.fav[key]) { delete rec.fav[key]; rec.favDel[key] = Date.now(); }
+    else { rec.fav[key] = Date.now(); delete rec.favDel[key]; }
+    saveRec(); return drawCard();
+  }
+  if (a === "grade") return gradeCard(+t.dataset.g);
+  if (a === "setname") {
+    const v = $("#nameIn") ? $("#nameIn").value.trim() : prompt("昵称", cfg.user || "");
+    if (!v) return;
+    cfg.user = v;
+    if (cfg.users.indexOf(v) < 0) cfg.users.push(v);
+    writeJSON("kw.cfg", cfg);
+    loadRec(); return renderBack();
+  }
+  if (a === "switch") {
+    const list = cfg.users.filter(x => x !== cfg.user);
+    const v = prompt("切换到哪个昵称？（已有：" + (list.join("、") || "无") + "）", list[0] || "");
+    if (!v) return;
+    cfg.user = v; if (cfg.users.indexOf(v) < 0) cfg.users.push(v);
+    writeJSON("kw.cfg", cfg); loadRec(); refresh();
+    return;
+  }
+  if (a === "savedaily") {
+    cfg.daily = Math.max(1, +($("#dailyIn").value || 8));
+    rec.set = { daily: cfg.daily, ts: Date.now() };
+    writeJSON("kw.cfg", cfg); saveRec(); return toast("已保存");
+  }
+  if (a === "savetoken") {
+    cfg.token = ($("#tokIn").value || "").trim();
+    writeJSON("kw.cfg", cfg); return toast(cfg.token ? "令牌已存本机" : "已清空令牌");
+  }
+  if (a === "sync") return push(true);
+  if (a === "pmode") { localStorage.setItem("kw.papermode", t.dataset.m); return renderPapers(); }
+  if (a === "paper") return paperSheet(t.dataset.y);
+  if (a === "small") { showSheet("<h3>" + t.dataset.y + " 年 · 小作文</h3><div class='kv'><b>提示</b><span>按动作拆：先判主动作，再判有无次动作，然后从功能句库里配句。</span></div>"); return; }
+  if (a === "export") {
+    const blob = new Blob([JSON.stringify(rec, null, 2)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob); link.download = "kaoyan-" + cfg.user + ".json"; link.click();
+    return;
+  }
+  if (a === "import") {
+    const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".json";
+    inp.onchange = () => {
+      const f = inp.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => { try { mergeRec(rec, JSON.parse(rd.result)); saveRec(); refresh(); toast("已导入"); } catch (e) { toast("文件不对"); } };
+      rd.readAsText(f);
+    };
+    inp.click(); return;
+  }
+});
+
+window.addEventListener("pagehide", () => { if (cfg.token && cfg.user) { saveRecLocalOnly(); push(); } });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cfg.token) pull(true); });
+
+loadRec();
+renderBack();
+if (cfg.token) pull(true);

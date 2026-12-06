@@ -1,20 +1,80 @@
 window.PAPERS = {
   big: [
-    { y: 2001, form: "单图·非对话", theme: "", todo: true },
-    { y: 2002, form: "单图·非对话", theme: "", todo: true },
-    { y: 2003, form: "双图", theme: "", todo: true },
-    { y: 2004, form: "单图·非对话", theme: "", todo: true },
-    { y: 2005, form: "单图·非对话", theme: "", todo: true },
-    { y: 2006, form: "双图", theme: "", todo: true },
-    { y: 2007, form: "双图（及单图）", theme: "", todo: true },
-    { y: 2008, form: "单图·非对话", theme: "", todo: true },
-    { y: 2009, form: "单图·非对话", theme: "", todo: true },
-    { y: 2010, form: "单图·非对话", theme: "", todo: true },
-    { y: 2011, form: "单图·非对话", theme: "", todo: true },
-    { y: 2012, form: "单图·对话", theme: "", todo: true },
-    { y: 2013, form: "单图·非对话", theme: "", todo: true },
-    { y: 2014, form: "双图", theme: "", todo: true },
-    { y: 2015, form: "单图·非对话", theme: "", todo: true },
+    {
+      y: 2001, form: "单图·非对话", theme: "爱心是一盏灯", stars: 2,
+      point: "一盏灯照亮别人，借此引出「爱」的表层与深层含义",
+      branch: "d-open-single → d-body-social-pos", verified: true
+    },
+    {
+      y: 2002, form: "单图·非对话", theme: "文化交流：Cultures National and International", stars: 2,
+      point: "美国女孩穿中国传统服装，讲文化融合",
+      branch: "d-open-single → d-body-social-pos", verified: true
+    },
+    {
+      y: 2003, form: "双图", theme: "温室花朵经不起风雨", stars: 2,
+      point: "温室里的花与风雨中被吹倒的花对比，讲过度保护",
+      branch: "d-open-two-contrast → d-body-personal", verified: true
+    },
+    {
+      y: 2004, form: "单图·非对话", theme: "终点又是新起点", stars: 2,
+      point: "跑者冲线，终点线写着起点，讲持续进取",
+      branch: "d-open-single → d-body-personal", verified: true
+    },
+    {
+      y: 2005, form: "单图·非对话", theme: "养老「足球赛」", stars: 2,
+      point: "四个子女把老人当球踢来踢去，讲赡养缺失",
+      branch: "d-open-single → d-body-social-neg", verified: true
+    },
+    {
+      y: 2006, form: "双图", theme: "偶像崇拜", stars: 2,
+      point: "把崇拜写在脸上、花三百元做「小贝头」，讲盲目追星",
+      branch: "d-open-two-same → d-body-social-neg", verified: true
+    },
+    {
+      y: 2007, form: "单图·非对话", theme: "自信", stars: 2,
+      point: "球员面对球门，自信者看到机会，讲自信与自我认知",
+      branch: "d-open-single → d-body-personal", verified: true
+    },
+    {
+      y: 2008, form: "单图·非对话", theme: "合作：“你一条腿，我一条腿”", stars: 2,
+      point: "两人相互扶持走路，讲合作共赢",
+      branch: "d-open-single → d-body-personal", verified: true
+    },
+    {
+      y: 2009, form: "单图·非对话", theme: "网络的「近」与「远」", stars: 2,
+      point: "蜘蛛网式的社交网络，讲网络拉近距离也疏远人心",
+      branch: "d-open-single → d-body-social-neg", verified: true
+    },
+    {
+      y: 2010, form: "单图·非对话", theme: "文化「火锅」", stars: 2,
+      point: "中西文化符号同锅，讲文化交流与包容",
+      branch: "d-open-single → d-body-social-pos", verified: true
+    },
+    {
+      y: 2011, form: "单图·非对话", theme: "旅程之「余」", stars: 2,
+      point: "游船上游客往水里扔垃圾，讲旅游中的环境破坏",
+      branch: "d-open-single → d-body-social-neg", verified: true
+    },
+    {
+      y: 2012, form: "单图·对话", theme: "乐观与悲观", stars: 2,
+      point: "倒了的瓶子，一人说“全完了”，一人说“幸好还剩点儿”",
+      branch: "d-open-single → d-body-personal", verified: true
+    },
+    {
+      y: 2013, form: "单图·非对话", theme: "毕业选择", stars: 2,
+      point: "毕业生站在就业、考研、创业、出国的岔路口",
+      branch: "d-open-single → d-body-personal", verified: true
+    },
+    {
+      y: 2014, form: "双图", theme: "相携", stars: 2,
+      point: "三十年前母亲牵女儿，现在女儿搀母亲，讲孝与代际反哺",
+      branch: "d-open-two-contrast → d-body-social-pos", verified: true
+    },
+    {
+      y: 2015, form: "单图·非对话", theme: "手机时代的聚会", stars: 2,
+      point: "四人聚餐各看手机，讲科技对人际的侵蚀",
+      branch: "d-open-single → d-body-social-neg", verified: true
+    },
     {
       y: 2016, form: "双图·对比", theme: "榜样与言传身教", stars: 3,
       point: "父母教育方式：与其只提要求，不如做个榜样",

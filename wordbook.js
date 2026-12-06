@@ -1,0 +1,235 @@
+/* 词库 + 划词 · 依赖 data/phrases.js 与 app.js 暴露的全局函数（rec/saveRec/esc/speak/toast 等） */
+(function () {
+  var P = (window.PHRASES || []).slice();
+  var phrQ = "";
+  var cur = { text: "", hits: [] };
+
+  function norm(s) {
+    return String(s).toLowerCase()
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[^a-z' ]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+  var IDX = P.map(function (p) {
+    return { p: p, k: norm(p.en), w: p.en.split(/\s+/).length };
+  }).sort(function (a, b) { return b.k.length - a.k.length; });
+
+  function injectStyle() {
+    if (document.getElementById("wpStyle")) return;
+    var css = [
+      "#wp{position:fixed;left:0;right:0;bottom:0;z-index:60;background:#111827;color:#f9fafb;",
+      "border-radius:16px 16px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));",
+      "box-shadow:0 -10px 30px rgba(0,0,0,.4);transform:translateY(115%);transition:transform .18s ease}",
+      "#wp.on{transform:translateY(0)}",
+      "#wp .wph{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#9ca3af;margin-bottom:6px}",
+      "#wp .wph b{color:#e5e7eb;font-weight:500}",
+      "#wp .hit{padding:8px 0;border-bottom:1px solid #1f2937}",
+      "#wp .hit:last-of-type{border-bottom:0}",
+      "#wp .hen{font-size:16px;font-weight:600;line-height:1.4}",
+      "#wp .hzh{font-size:13px;color:#cbd5e1;margin-top:2px}",
+      "#wp .htag{font-size:11px;color:#93c5fd;margin-left:6px;font-weight:400}",
+      "#wp .wrow{display:flex;gap:8px;margin-top:12px}",
+      "#wp .wrow button{flex:1;padding:9px 6px;border-radius:10px;border:1px solid #374151;",
+      "background:#1f2937;color:#e5e7eb;font-size:13px;font-family:inherit}",
+      "#wp .wrow button.pri{background:#2563eb;border-color:#2563eb;color:#fff}",
+      ".phr-q{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #d7dbe2;font-size:15px;font-family:inherit}",
+      ".phr-g{margin:18px 0 6px;font-size:13px;color:#667085;letter-spacing:.02em}",
+      ".phr-i{display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-bottom:1px solid #eceef2}",
+      ".phr-i .b{flex:1;min-width:0}",
+      ".phr-i .pe{font-size:15px;line-height:1.45;word-break:break-word}",
+      ".phr-i .pz{font-size:13px;color:#667085;margin-top:3px}",
+      ".phr-i .pm{font-size:11px;color:#98a2b3;margin-top:3px}",
+      ".phr-i .st{background:none;border:0;font-size:19px;line-height:1;padding:2px 4px;color:#c48a12}",
+      ".phr-k{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;margin-right:6px;vertical-align:1px}",
+      ".phr-k.k1{background:#e8f0ff;color:#1d4ed8}",
+      ".phr-k.k2{background:#eaf7ee;color:#177245}",
+      ".phr-k.k3{background:#f4f0ff;color:#5b34c4}"
+    ].join("");
+    var s = document.createElement("style");
+    s.id = "wpStyle";
+    s.textContent = css;
+    document.head.appendChild(s);
+  }
+
+  /* ---------- 查词 ---------- */
+  function lookup(text) {
+    var t = norm(text);
+    if (!t || t.length < 2) return [];
+    var out = [], seen = {};
+    for (var i = 0; i < IDX.length; i++) {
+      var it = IDX[i], k = it.k;
+      if (k.length < 3) continue;
+      var hit = false;
+      if (k === t) hit = true;
+      else if ((" " + t + " ").indexOf(" " + k + " ") > -1) hit = true;
+      else if (t.length >= 4 && (" " + k + " ").indexOf(" " + t + " ") > -1) hit = true;
+      if (!hit) continue;
+      var key = it.p.en.toLowerCase();
+      if (seen[key]) continue;
+      seen[key] = 1;
+      out.push(it.p);
+      if (out.length >= 5) break;
+    }
+    return out;
+  }
+
+  /* ---------- 划词面板 ---------- */
+  function panel() {
+    var el = document.getElementById("wp");
+    if (el) return el;
+    el = document.createElement("div");
+    el.id = "wp";
+    document.body.appendChild(el);
+    el.addEventListener("click", function (e) {
+      e.stopPropagation();
+      var b = e.target.closest("button");
+      if (!b) return;
+      var a = b.getAttribute("data-w");
+      if (a === "close") return hide();
+      if (a === "say") return speak(cur.text);
+      if (a === "save") return saveWord(cur.text, cur.hits);
+    });
+    return el;
+  }
+  function hide() { var e = document.getElementById("wp"); if (e) e.classList.remove("on"); }
+  function saveWord(text, hits) {
+    var key = hits.length ? hits[0].en : String(text).trim();
+    var note = hits.length ? hits[0].zh : "（未收录，待补释义）";
+    rec.vocab[key] = { note: note, ts: Date.now(), src: "划词" };
+    saveRec();
+    toast("已收进生词本");
+    hide();
+  }
+  function show(text) {
+    injectStyle();
+    var hits = lookup(text);
+    cur = { text: text, hits: hits };
+    var el = panel();
+    var h = '<div class="wph"><span>选中：<b>' + esc(String(text).slice(0, 40)) + "</b></span><span>点空白处关闭</span></div>";
+    if (hits.length) {
+      hits.forEach(function (p) {
+        h += '<div class="hit"><div class="hen">' + esc(p.en) +
+          '<span class="htag">' + esc(p.k) + "·" + p.y + "</span></div>" +
+          '<div class="hzh">' + esc(p.zh) + "</div></div>";
+      });
+    } else {
+      h += '<div class="hit"><div class="hen">' + esc(String(text).slice(0, 40)) + "</div>" +
+        '<div class="hzh">这个词暂时不在本地词库里。先收进生词本，后面的版本会补完整词典。</div></div>';
+    }
+    h += '<div class="wrow"><button data-w="say">朗读</button>' +
+      '<button class="pri" data-w="save">加入生词本</button>' +
+      '<button data-w="close">关闭</button></div>';
+    el.innerHTML = h;
+    el.classList.add("on");
+  }
+  function textFromSelection() {
+    var sel = window.getSelection && window.getSelection();
+    if (!sel || sel.rangeCount === 0) return "";
+    return String(sel).replace(/\s+/g, " ").trim();
+  }
+  function inCard(node) {
+    var el = node && (node.nodeType === 3 ? node.parentNode : node);
+    return !!(el && el.closest && el.closest(".card"));
+  }
+  function onUp(e) {
+    if (e.target && e.target.closest && e.target.closest("#wp")) return;
+    var sel = window.getSelection && window.getSelection();
+    if (!sel || !sel.anchorNode) return;
+    var text = textFromSelection();
+    if (text.length < 2 || text.length > 80) return;
+    if (!inCard(sel.anchorNode)) return;
+    setTimeout(function () { show(text); }, 60);
+  }
+  document.addEventListener("mouseup", onUp);
+  document.addEventListener("touchend", onUp);
+
+  /* ---------- 词库页 ---------- */
+  function renderPhr() {
+    var q = phrQ.trim().toLowerCase();
+    var list = P.filter(function (p) {
+      if (!q) return true;
+      return p.en.toLowerCase().indexOf(q) > -1 || p.zh.indexOf(q) > -1;
+    });
+    var html = '<h2>词库<span style="float:right;font-weight:400;font-size:13px">' + list.length + " 条</span></h2>" +
+      '<input class="phr-q" id="phrQ" placeholder="搜中文或英文，如 满意度 / benefit" value="' + esc(phrQ) + '">';
+    if (!list.length) {
+      html += '<div class="hint" style="margin-top:16px">没找到。换个词试试，或到背诵页划词收录。</div>';
+      document.getElementById("view").innerHTML = html;
+      return;
+    }
+    var groups = {}, order = [];
+    list.forEach(function (p) {
+      if (!groups[p.top]) { groups[p.top] = []; order.push(p.top); }
+      groups[p.top].push(p);
+    });
+    order.forEach(function (t) {
+      html += '<div class="phr-g">' + esc(t) + " · " + groups[t].length + "</div>";
+      groups[t].forEach(function (p) {
+        var star = rec.vocab[p.en] ? "★" : "☆";
+        html += '<div class="phr-i" data-say="' + esc(p.en) + '"><div class="b">' +
+          '<div class="pe"><span class="phr-k ' + kcls(p.k) + '">' + esc(p.k) + "</span>" + esc(p.en) + "</div>" +
+          '<div class="pz">' + esc(p.zh) + "</div>" +
+          '<div class="pm">' + p.y + " 年 · " + esc(p.ex) + "</div></div>" +
+          '<button class="st" data-star="' + esc(p.en) + '">' + star + "</button></div>";
+      });
+    });
+    document.getElementById("view").innerHTML = html;
+  }
+  function kcls(k) { return k === "核心" ? "k1" : (k === "扩展" ? "k3" : "k2"); }
+
+  function addTab() {
+    var nav = document.getElementById("tabs");
+    if (!nav || nav.querySelector('[data-tab="phr"]')) return;
+    var b = document.createElement("button");
+    b.setAttribute("data-tab", "phr");
+    b.textContent = "词库";
+    var words = nav.querySelector('[data-tab="words"]');
+    nav.insertBefore(b, words);
+  }
+
+  /* ---------- 接管 ---------- */
+  function boot() {
+    injectStyle();
+    addTab();
+
+    var _refresh = window.refresh;
+    window.refresh = function () {
+      if (typeof tab !== "undefined" && tab === "phr") return renderPhr();
+      return _refresh();
+    };
+
+    document.getElementById("view").addEventListener("input", function (e) {
+      if (e.target.id !== "phrQ") return;
+      phrQ = e.target.value;
+      var pos = e.target.selectionStart;
+      renderPhr();
+      var q = document.getElementById("phrQ");
+      if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (err) {} }
+    });
+
+    document.getElementById("view").addEventListener("click", function (e) {
+      var st = e.target.closest("[data-star]");
+      if (st) {
+        e.stopPropagation();
+        var en = st.getAttribute("data-star");
+        if (rec.vocab[en]) delete rec.vocab[en];
+        else {
+          var p = P.filter(function (x) { return x.en === en; })[0];
+          rec.vocab[en] = { note: p ? p.zh : "", ts: Date.now(), src: "词库" };
+        }
+        saveRec();
+        st.textContent = rec.vocab[en] ? "★" : "☆";
+        return;
+      }
+      var row = e.target.closest("[data-say]");
+      if (row) return speak(row.getAttribute("data-say"));
+    });
+
+    var v = document.getElementById("view");
+    if (v && !v.querySelector("#phrQ") && typeof tab !== "undefined" && tab === "phr") renderPhr();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();

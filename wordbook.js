@@ -38,7 +38,7 @@
     if (dictWaiters.length > 1) return;
     dictTries++;
     var s = document.createElement("script");
-    s.src = "data/dict.js?v=20261206a" + (dictTries > 1 ? "&r=" + dictTries : "");
+    s.src = "data/dict.js?v=20261206b" + (dictTries > 1 ? "&r=" + dictTries : "");
     s.onload = function () {
       DICT = window.DICT_RAW ? parseDict(window.DICT_RAW) : null;
       flushDict(!!DICT);

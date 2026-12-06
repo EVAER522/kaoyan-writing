@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<title>背作文 · 考研英语一</title>
+<link rel="stylesheet" href="styles.css?v=20261206a">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <div class="brand">背作文 <span>英语一</span></div>
+    <button class="ghost" data-act="sync" id="syncBtn">同步</button>
+  </header>
+  <main id="view"></main>
+  <nav id="tabs">
+    <button data-tab="back" class="on">背诵</button>
+    <button data-tab="papers">真题</button>
+    <button data-tab="words">生词</button>
+    <button data-tab="me">我的</button>
+  </nav>
+</div>
+<div id="sheet" class="hidden"><div class="sheet-body"></div></div>
+<div id="toast" class="hidden"></div>
+<script src="data/tpl-drawing.js?v=20261206a"></script>
+<script src="data/tpl-chart.js?v=20261206a"></script>
+<script src="data/tpl-letter.js?v=20261206a"></script>
+<script src="data/papers.js?v=20261206a"></script>
+<script src="app.js?v=20261206a"></script>
+</body>
+</html>

@@ -21,6 +21,8 @@ let tab = "back";
 
 /* ---------- 基础 ---------- */
 function $(s, r) { return (r || document).querySelector(s); }
+function viewBox() { const v = $("#view"); v.classList.remove("cardmode"); return v; }
+
 function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
 function esc(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -90,7 +92,7 @@ function setFold(key, open) {
   writeJSON("kw.fold", m);
 }
 function renderBack() {
-  const v = $("#view");
+  const v = viewBox();
   if (!cfg.user) return renderWelcome();
   const total = BLOCKS.reduce((a, b) => a + b.sentences.length, 0);
   const done = BLOCKS.reduce((a, b) => a + blockDone(b), 0);
@@ -119,7 +121,7 @@ function renderBack() {
 function pct(a, b) { return b ? Math.round(a * 100 / b) : 0; }
 
 function renderWelcome() {
-  $("#view").innerHTML =
+  viewBox().innerHTML =
     '<h2>先起个名字</h2>' +
     '<div class="item"><div class="d">名字只用来区分进度，随便填，比如「小李」。换设备时输入同一个名字和同步码就能接着背。</div>' +
     '<label class="f">昵称</label><input id="nameIn" placeholder="小李">' +
@@ -136,32 +138,46 @@ function drawCard() {
   const s = b.sentences[cardState.i];
   const eg = egFor(b.id, s.en, cardState.i);
   const key = b.id + "#" + cardState.i;
-  const r = rec.card[key] || { n: 0, w: 0 };
   const masked = localStorage.getItem("kw.mask") === "1";
   const zhOn = prefOn("kw.zh"), egOn = prefOn("kw.eg");
   const first = cardState.i === 0, last = cardState.i === b.sentences.length - 1;
   const ni = blockIdx(b.id) + 1;
-  $("#view").innerHTML =
+  const dots = b.sentences.map(function (x, ix) {
+    const on = ix === cardState.i, dn = rec.card[b.id + "#" + ix];
+    return '<i data-act="jump" data-i="' + ix + '" class="' + (on ? "on " : "") + (dn ? "done" : "") + '"></i>';
+  }).join("");
+  const arrow = function (d) {
+    const dis = (d < 0 && first) || (d > 0 && last);
+    return '<b class="arw' + (dis ? " off" : "") + '"' + (dis ? "" : ' data-act="nav" data-d="' + d + '"') + ">" + (d < 0 ? "‹" : "›") + "</b>";
+  };
+  const v = $("#view");
+  v.classList.add("cardmode");
+  v.innerHTML =
     '<div class="mini"><span data-act="back">‹ 返回</span>' +
       '<span class="mid">' + esc(b.title) + "　" + (cardState.i + 1) + "/" + b.sentences.length + "</span>" +
-      (ni < BLOCKS.length ? '<span data-act="blk" data-d="1">下一组 ›</span>' : "<span></span>") + "</div>" +
-    '<div class="dots">' + b.sentences.map(function (x, ix) {
-      const on = ix === cardState.i, dn = rec.card[b.id + "#" + ix];
-      return '<i data-act="jump" data-i="' + ix + '" class="' + (on ? "on " : "") + (dn ? "done" : "") + '"></i>';
-    }).join("") + "</div>" +
-    '<div class="card"><div class="en">' + enHTML(s.en, masked) + "</div>" +
-    '<div class="zh' + (zhOn ? "" : " hidden") + '">' + esc(s.zh) + "</div>" +
-    (s.tips ? '<div class="tips">' + esc(s.tips) + "</div>" : "") +
-    (eg ? '<div class="eg' + (egOn ? "" : " hidden") + '">' +
-      (eg.tag ? '<div class="egt">真题例句 · ' + esc(eg.tag) + "</div>" : '<div class="egt">真题例句</div>') +
-      '<div class="egen">' + eg.html + "</div>" +
-      (eg.note ? '<div class="egn">' + esc(eg.note) + "</div>" : "") + "</div>" : "") + "</div>" +
-    '<div class="row small"><button class="btn" data-act="zh">' + (zhOn ? "收起中文" : "看中文") + '</button>' + (eg ? '<button class="btn" data-act="eg">' + (egOn ? "收起例句" : "真题例句") + '</button>' : "") + '<button class="btn" data-act="mask">' + (masked ? "恢复原文" : "首字母渐隐") + '</button><button class="btn" data-act="speak">朗读</button><button class="btn" data-act="fav">' + (rec.fav[key] ? "★" : "☆") + "</button></div>" +
-    '<div class="row small nav"><button class="btn" data-act="nav" data-d="-1"' + (first ? " disabled" : "") + ">‹ 上一句</button>" +
-    '<button class="btn" data-act="all">这一组 ' + b.sentences.length + " 句</button>" +
-    '<button class="btn" data-act="nav" data-d="1"' + (last ? " disabled" : "") + ">下一句 ›</button></div>" +
-    '<div class="row"><button class="btn bad" data-act="grade" data-g="0">不会</button><button class="btn warn" data-act="grade" data-g="1">模糊</button><button class="btn primary" data-act="grade" data-g="2">会了</button></div>' +
-    '<div class="hint">左右滑动 / ←→ 翻句，不计成绩　·　背过 ' + r.n + " 次，错 " + r.w + " 次。没把握选「不会」，本组末尾会再出现一次。</div>";
+      (ni < BLOCKS.length ? '<span data-act="blk" data-d="1">下一组</span>' : "<span></span>") + "</div>" +
+    '<div class="dots">' + arrow(-1) + dots + arrow(1) + "</div>" +
+    '<div class="card main">' +
+      '<div class="en">' + enHTML(s.en, masked) + "</div>" +
+      '<div class="zh' + (zhOn ? "" : " hidden") + '">' + esc(s.zh) + "</div>" +
+      (s.tips ? '<div class="tips">' + esc(s.tips) + "</div>" : "") +
+      (eg ? '<div class="eg' + (egOn ? "" : " hidden") + '">' +
+        '<div class="egt">真题例句 · ' + esc(eg.tag) + "</div>" +
+        '<div class="egen">' + eg.html + "</div>" +
+        (eg.note ? '<div class="egn">' + esc(eg.note) + "</div>" : "") + "</div>" : "") +
+    "</div>" +
+    '<div class="tools">' +
+      '<button class="tb' + (zhOn ? " on" : "") + '" data-act="zh">中文</button>' +
+      (eg ? '<button class="tb' + (egOn ? " on" : "") + '" data-act="eg">例句</button>' : "") +
+      '<button class="tb' + (masked ? " on" : "") + '" data-act="mask">首字母</button>' +
+      '<button class="tb" data-act="speak">朗读</button>' +
+      '<button class="tb star' + (rec.fav[key] ? " on" : "") + '" data-act="fav">' + (rec.fav[key] ? "★" : "☆") + "</button>" +
+      "</div>" +
+    '<div class="grade">' +
+      '<button class="gb bad" data-act="grade" data-g="0">不会</button>' +
+      '<button class="gb warn" data-act="grade" data-g="1">模糊</button>' +
+      '<button class="gb ok" data-act="grade" data-g="2">会了</button>' +
+    "</div>";
 }
 function prefOn(k) { const v = localStorage.getItem(k); return v === null ? true : v === "1"; }
 function setPref(k, on) { try { localStorage.setItem(k, on ? "1" : "0"); } catch (e) {} }
@@ -203,7 +219,7 @@ function showDone() {
   cardState.done = true;
   const j = blockIdx(b.id) + 1;
   const next = j < BLOCKS.length ? BLOCKS[j] : null;
-  $("#view").innerHTML =
+  viewBox().innerHTML =
     '<div class="mini"><span data-act="back">‹ 返回</span><span class="mid">' + esc(b.title) + "　" + b.sentences.length + "/" + b.sentences.length + '</span><span></span></div>' +
     '<div class="card"><div class="en" style="font-size:19px;line-height:1.7">这一组 ' + b.sentences.length + ' 句都过了一轮</div>' +
     '<div class="tips">想再看一遍点「再来一轮」；想接着往后翻，直接进下一组。</div></div>' +
@@ -281,7 +297,7 @@ function renderPapers() {
     html += "</div>";
   }
   html += '<div class="hint">主题为空的年份是旧题，等从汇总 PDF 逐条录入后再补，不凭印象填。</div>';
-  $("#view").innerHTML = html;
+  viewBox().innerHTML = html;
 }
 function essayOf(kind, y, ex) {
   const E = (window.ESSAYS || {})[kind] || [];
@@ -392,7 +408,7 @@ function drawEssay() {
       (z ? '<p class="s-zh' + (zhOn ? "" : " hidden") + '">' + esc(z) + "</p>" : "") +
       "</section>";
   }).join("");
-  $("#view").innerHTML =
+  viewBox().innerHTML =
     '<div class="mini"><span data-act="essaylist">‹ 真题列表</span><span class="mid">逐句读范文</span><span data-act="essaypaper">题面与图 ›</span></div>' +
     '<div class="essay-head">' +
       '<h2 class="eh">' + esc(e.y) + " 年 · " + esc(e.ex) + " · " + (st.kind === "big" ? "大作文" : "小作文") + "</h2>" +
@@ -480,15 +496,15 @@ function zoomImg(src) {
 function renderWords() {
   const ws = Object.keys(rec.vocab);
   if (!ws.length) {
-    $("#view").innerHTML = '<h2>生词本</h2><div class="item"><div class="d">还空着。背句子时选中一个词或搭配，这里会自动收进来（划词功能在 M3 做）。</div></div>';
+    viewBox().innerHTML = '<h2>生词本</h2><div class="item"><div class="d">还空着。背句子时选中一个词或搭配，这里会自动收进来（划词功能在 M3 做）。</div></div>';
     return;
   }
-  $("#view").innerHTML = '<h2>生词本 · ' + ws.length + '</h2><div class="list">' +
+  viewBox().innerHTML = '<h2>生词本 · ' + ws.length + '</h2><div class="list">' +
     ws.map(w => '<div class="item"><div class="t"><span>' + esc(w) + '</span></div>' +
       '<div class="d">' + esc((rec.vocab[w].note || "")) + '</div></div>').join("") + "</div>";
 }
 function renderMe() {
-  $("#view").innerHTML =
+  viewBox().innerHTML =
     '<h2>我的</h2>' +
     '<div class="item"><div class="t"><span>昵称</span><span class="tag">' + esc(cfg.user || "未设置") + "</span></div>" +
     '<div class="row"><button class="btn" data-act="setname">改昵称</button><button class="btn" data-act="switch">切换用户</button></div></div>' +
@@ -606,6 +622,11 @@ function setTab(t) {
 function curTheme() { return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark"; }
 var ICON_SUN = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="4.1"/><path d="M12 3.4v2.1M12 18.5v2.1M3.4 12h2.1M18.5 12h2.1M5.9 5.9l1.5 1.5M16.6 16.6l1.5 1.5M18.1 5.9l-1.5 1.5M7.4 16.6l-1.5 1.5"/></svg>';
 var ICON_MOON = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.4 8.4 0 1 0 10.2 10.2Z"/></svg>';
+function syncTabH() {
+  const t = $("#tabs"), h = $("#top"), r = document.documentElement.style;
+  if (t) r.setProperty("--tabh", t.offsetHeight + "px");
+  if (h) r.setProperty("--toph", h.offsetHeight + "px");
+}
 function applyTheme(t) {
   document.documentElement.setAttribute("data-theme", t);
   const b = document.getElementById("themeBtn");
@@ -648,7 +669,7 @@ document.addEventListener("click", e => {
     if (!z) return;
     const off = z.classList.toggle("hidden");
     setPref("kw.zh", !off);
-    t.textContent = off ? "看中文" : "收起中文";
+    t.classList.toggle("on", !off);
     return;
   }
   if (a === "eg") {
@@ -656,7 +677,7 @@ document.addEventListener("click", e => {
     if (!e) return;
     const off = e.classList.toggle("hidden");
     setPref("kw.eg", !off);
-    t.textContent = off ? "真题例句" : "收起例句";
+    t.classList.toggle("on", !off);
     return;
   }
   if (a === "mask") {
@@ -763,10 +784,13 @@ document.addEventListener("keydown", e => {
   if (e.key === "ArrowLeft") stepCard(-1);
 });
 
+window.addEventListener("resize", syncTabH);
+window.addEventListener("orientationchange", () => setTimeout(syncTabH, 120));
 window.addEventListener("pagehide", () => { if (cfg.token && cfg.user) { saveRecLocalOnly(); push(); } });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && cfg.token) pull(true); });
 
 loadRec();
 applyTheme(curTheme());
+syncTabH();
 renderBack();
 if (cfg.token) pull(true);

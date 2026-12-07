@@ -16,6 +16,7 @@ const GROUP = [
 let cfg = readJSON("kw.cfg", { user: "", token: "", daily: 8, users: [] });
 let rec = emptyRec();
 let cardState = null;   // { id, i, queue }
+let essayState = null;  // { kind, y, ex } 范文页
 let tab = "back";
 
 /* ---------- 基础 ---------- */
@@ -274,7 +275,7 @@ function renderPapers() {
     P.small.slice().reverse().forEach(p => {
       html += '<div class="item" data-act="small" data-y="' + p.y + '">' +
         '<div class="t"><span>' + p.y + "　" + esc(p.type) + "</span>" +
-        (essayOf("small", p.y, "英一") ? '<span class="tag">范文</span>' : "") + "</div>" +
+        (essayOf("small", p.y) ? '<span class="tag">范文</span>' : "") + "</div>" +
         '<div class="d">' + esc(p.theme || "题面待补") + "</div></div>";
     });
     html += "</div>";
@@ -286,12 +287,128 @@ function essayOf(kind, y, ex) {
   const E = (window.ESSAYS || {})[kind] || [];
   return E.filter(e => String(e.y) === String(y) && (!ex || e.ex === ex))[0] || null;
 }
-function essayHtml(e, open) {
+function essayEntry(kind, y, ex) {
+  const e = essayOf(kind, y, ex);
   if (!e) return '<div class="sec"><h4>讲义范文</h4><p class="hint">这一年的讲义没有给范文，只在题目汇总里有题面。</p></div>';
-  const body = e.en.map(p => "<p>" + esc(p) + "</p>").join("") +
-    (e.zh ? '<details class="trans"><summary>看译文</summary><p>' + esc(e.zh) + "</p></details>" : "");
-  if (open) return '<div class="sec"><h4>讲义范文 · 约 ' + e.words + " 词</h4>" + body + "</div>";
-  return '<details class="sec fold"><summary>讲义范文 · 约 ' + e.words + ' 词<i>展开看全文</i></summary>' + body + "</details>";
+  const n = essaySentences(e).length;
+  return '<div class="sec"><h4>讲义范文 · 约 ' + e.words + " 词 · " + n + " 句</h4>" +
+    '<div class="essaygo" data-act="essay" data-kind="' + kind + '" data-y="' + e.y + '" data-ex="' + esc(e.ex) + '">' +
+      "<div><b>逐句读范文</b><span>句段对照 · 按结构着色 · 每句带中文</span></div><i>›</i></div>" +
+    '<div class="hint">范文单独一页，页内能翻上下篇，也能一键关掉中文自测。</div></div>';
+}
+
+/* ---------- 范文页：切句 / 结构判定 / 整页渲染 ---------- */
+/* 切句：称呼单独一行；保护 Mr./Dr./a.m. 这类缩写；小写开头的碎片回接上一句，
+   所以 "6.378 million"、带引号的项目名不会被误切。data/essay-zh.js 的译文按这个顺序逐句对应。 */
+function splitPara(p) {
+  let t = String(p).replace(/\s+/g, " ").trim();
+  const out = [];
+  const g = t.match(/^(Dear\s[^,]{1,28}?,)\s*/);
+  if (g) { out.push(g[1]); t = t.slice(g[0].length); }
+  else if (/^Notice\s+/.test(t)) { out.push("Notice"); t = t.replace(/^Notice\s+/, ""); }
+  t = t.replace(/\b(Mr|Mrs|Ms|Dr|Prof|St)\./g, "$1@").replace(/\b(a|p)\.m\./g, "$1@m@");
+  const parts = [];
+  const re = /[.!?]["”’]?(?=\s+[A-Z“"‘(])/g;
+  let idx = 0, m;
+  while ((m = re.exec(t))) { parts.push(t.slice(idx, m.index + m[0].length)); idx = m.index + m[0].length; }
+  parts.push(t.slice(idx));
+  parts.forEach(x => {
+    const s = x.replace(/@m@/g, ".m.").replace(/@/g, ".").trim();
+    if (s) out.push(s);
+  });
+  return out;
+}
+function essaySentences(e) {
+  const out = [];
+  (e.en || []).forEach(p => {
+    splitPara(p).forEach((s, i) => {
+      if (i === 0 && out.length && /^[a-z(,;]/.test(s)) out[out.length - 1] += " " + s;
+      else out.push(s);
+    });
+  });
+  return out;
+}
+const ROLE = {
+  desc: "描述 · 背景", view: "点题 · 观点", arg: "论证 · 细节",
+  conc: "结论 · 总括", sug: "建议 · 请求", cou: "收尾 · 礼节"
+};
+const ROLE_ORDER = ["desc", "view", "arg", "conc", "sug", "cou"];
+function roleOf(s) {
+  const t = s.replace(/\s+/g, " ").trim();
+  /* 收尾 · 礼节：称呼、落款、寒暄、感谢、期待回复 */
+  if (/^Dear\s/.test(t) || t === "Notice" || /^Yours (sincerely|faithfully)/i.test(t) || /^(Li Ming|Zhang Wei)\b/.test(t)) return "cou";
+  if (/^(Welcome|Thank you|Thanks|Please give my best|It is my (great )?pleasure)/i.test(t)) return "cou";
+  if (/^I am looking forward|^We (are looking|look) forward|^I hope you will find/i.test(t)) return "cou";
+  /* 建议 · 请求：I wonder / would appreciate / Please / For one thing */
+  if (/\bI wonder\b|\bwould appreciate\b|\bwould be grateful\b|^Please (accept|do not|let me|give|contact|inform)|^If you (are|have|can|would)|^What('s| is) your opinion|^For one thing|^For another/i.test(t)) return "sug";
+  /* 结论 · 总括：段末收束句 */
+  if (/^(We should bear|It is high time|Only in (this way|by)|Therefore|Thus|Hence|In conclusion|To sum up|As a result|In this way)/i.test(t)) return "conc";
+  /* 点题 · 观点：写信目的、过渡句、主旨句 */
+  if (/^The details (can be listed|are) as follows|^Details are as follows/i.test(t)) return "view";
+  if (/^I (am|'m) writing|^I would (highly )?recommend|^Several factors|^The purpose of/i.test(t)) return "view";
+  if (/^It is apparent from the statistics|^Simple as|^I agree|^In my opinion|^The (author|passage)\b/i.test(t)) return "view";
+  /* 描述 · 背景：图表数据、图画场景、来信缘由 */
+  if (/^(According to|As is (symbolically )?(depicted|shown)|From the (figures|data|chart|pie|bar|above)|The ((left|right) )?(figures|data|numbers|chart|pie chart|bar chart|drawing|cartoon|cartoons|picture)\b|Chart\b|To be specific|Specifically|In terms of|By contrast|Meanwhile\b|In the (left|right|pie)|What is (shown|depicted)|Referring to|Especially|As for the (bar|pie|chart|figures|data))/i.test(t)) return "desc";
+  if (/^I (am|'m) (very )?(glad|pleased|happy|delighted) to|^It is my (great )?(honor|pleasure) to/i.test(t)) return "desc";
+  /* 其余：原因、例证、细节 */
+  return "arg";
+}
+function essayKey(e) { return e.y + "|" + e.ex; }
+function essayListOf(kind) { return ((window.ESSAYS || {})[kind] || []).slice().sort((a, b) => b.y - a.y || (a.ex < b.ex ? 1 : -1)); }
+function essayNavLabel(x, cur) { return x.y + (String(x.y) === String(cur.y) ? " " + x.ex : ""); }
+function paperRec(kind, y) {
+  const P = window.PAPERS || {};
+  return ((kind === "big" ? P.big : P.small) || []).filter(x => String(x.y) === String(y))[0] || null;
+}
+function openEssay(kind, y, ex) {
+  closeSheet();
+  essayState = { kind: kind, y: String(y), ex: ex };
+  tab = "papers";
+  $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === "papers"));
+  drawEssay();
+  window.scrollTo(0, 0);
+}
+function drawEssay() {
+  const st = essayState;
+  if (!st) return renderPapers();
+  const list = essayListOf(st.kind);
+  const i = list.map(essayKey).indexOf(st.y + "|" + st.ex);
+  const e = list[i];
+  if (!e) { essayState = null; return renderPapers(); }
+  const sents = essaySentences(e);
+  const tr = ((window.ESSAYZH || {})[st.kind] || {})[essayKey(e)] || [];
+  const p = paperRec(st.kind, e.y) || {};
+  const prev = list[i + 1], next = list[i - 1];
+  const zhOn = prefOn("kw.ezh");
+  const cnt = { desc: 0, view: 0, arg: 0, conc: 0, sug: 0, cou: 0 };
+  sents.forEach(s => { cnt[roleOf(s)] += 1; });
+  const legend = ROLE_ORDER.filter(k => cnt[k]).map(k =>
+    '<span class="lg" data-r="' + k + '"><i></i>' + ROLE[k] + " " + cnt[k] + "</span>").join("");
+  const rows = sents.map((s, ix) => {
+    const r = roleOf(s), z = tr[ix];
+    return '<section class="sen" data-r="' + r + '">' +
+      '<div class="sh"><b>' + ROLE[r] + "</b><span>" + (ix + 1) + "</span></div>" +
+      '<p class="s-en">' + esc(s) + "</p>" +
+      (z ? '<p class="s-zh' + (zhOn ? "" : " hidden") + '">' + esc(z) + "</p>" : "") +
+      "</section>";
+  }).join("");
+  $("#view").innerHTML =
+    '<div class="mini"><span data-act="essaylist">‹ 真题列表</span><span class="mid">逐句读范文</span><span data-act="essaypaper">题面与图 ›</span></div>' +
+    '<div class="essay-head">' +
+      '<h2 class="eh">' + esc(e.y) + " 年 · " + esc(e.ex) + " · " + (st.kind === "big" ? "大作文" : "小作文") + "</h2>" +
+      '<p class="etheme">' + esc(p.theme || "主题待补") + "</p>" +
+      '<div class="emeta"><span class="chip">约 ' + e.words + ' 词</span><span class="chip">' + sents.length + " 句</span>" +
+        (p.form ? '<span class="chip">' + esc(p.form) + "</span>" : "") +
+        '<button class="btn ezh" data-act="ezh">' + (zhOn ? "中文：开" : "中文：关") + "</button></div>" +
+    "</div>" +
+    '<div class="legend">' + legend + "</div>" +
+    '<div class="elist' + (zhOn ? "" : " hidezh") + '">' + rows + "</div>" +
+    '<div class="enav">' +
+      '<button class="btn"' + (prev ? ' data-act="essaygo" data-kind="' + st.kind + '" data-y="' + prev.y + '" data-ex="' + esc(prev.ex) + '"' : " disabled") + ">" + (prev ? "‹ " + esc(essayNavLabel(prev, e)) : "最早") + "</button>" +
+      '<button class="btn" data-act="essaylist">全部范文</button>' +
+      '<button class="btn"' + (next ? ' data-act="essaygo" data-kind="' + st.kind + '" data-y="' + next.y + '" data-ex="' + esc(next.ex) + '"' : " disabled") + ">" + (next ? esc(essayNavLabel(next, e)) + " ›" : "最新") + "</button></div>" +
+    '<div class="hint">颜色是句子在全文里的角色：同一类句子换个题目也能直接套。译文按句对应，不是整篇意译。</div>' +
+    (tr.length === sents.length ? "" : '<div class="hint warn">这篇的逐句译文条数（' + tr.length + "）与切句数（" + sents.length + "）不一致，可能缺译。</div>");
 }
 function branchParts(b) {
   const ids = String(b).split(/→|\+/).map(x => x.trim()).filter(Boolean);
@@ -327,7 +444,7 @@ function smallSheet(y) {
   showSheet(sheetNav(p.y + " 年 · 小作文", list[i - 1], list[i + 1], "small") +
     '<div class="chips">' + chips + "</div>" +
     '<div class="pt"><b>题目</b>' + esc(p.theme || "题面待补") + "</div>" +
-    essayHtml(essayOf("small", y, "英一"), true));
+    essayEntry("small", y));
   const b = $("#sheet .sheet-body"); if (b) b.scrollTop = 0;
 }
 function paperSheet(y) {
@@ -344,7 +461,7 @@ function paperSheet(y) {
     (p.point ? '<div class="pt"><b>题面</b>' + esc(p.point) + "</div>" : "") +
     '<img class="fig" src="assets/fig/' + p.y + '.jpg" alt="' + esc(p.theme || p.y) + ' 真题图" loading="lazy" data-act="zoom" onerror="this.style.display=\'none\'">' +
     '<div class="hint" style="margin:8px 0 0">点图全屏看细节</div>' +
-    essayHtml(essayOf("big", y, ex)));
+    essayEntry("big", y, ex));
   const b = $("#sheet .sheet-body"); if (b) b.scrollTop = 0;
 }
 function zoomImg(src) {
@@ -473,13 +590,14 @@ function saveRecLocalOnly() { writeJSON(recKey(), rec); }
 function showSheet(html) { const s = $("#sheet"); $(".sheet-body", s).innerHTML = html; s.classList.remove("hidden"); }
 function closeSheet() { $("#sheet").classList.add("hidden"); }
 function refresh() {
+  if (tab === "papers" && essayState) return drawEssay();
   if (tab === "back") (cardState ? (cardState.done ? showDone() : drawCard()) : renderBack());
   else if (tab === "papers") renderPapers();
   else if (tab === "words") renderWords();
   else renderMe();
 }
 function setTab(t) {
-  tab = t; cardState = null;
+  tab = t; cardState = null; essayState = null;
   $$("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
   refresh();
 }
@@ -586,6 +704,20 @@ document.addEventListener("click", e => {
   }
   if (a === "sync") return push(true);
   if (a === "pmode") { localStorage.setItem("kw.papermode", t.dataset.m); return renderPapers(); }
+  if (a === "essay") return openEssay(t.dataset.kind, t.dataset.y, t.dataset.ex);
+  if (a === "essaygo") return openEssay(t.dataset.kind, t.dataset.y, t.dataset.ex);
+  if (a === "essaylist" || a === "essayback") { essayState = null; renderPapers(); return window.scrollTo(0, 0); }
+  if (a === "ezh") {
+    const off = $(".elist").classList.toggle("hidezh");
+    $$(".sen .s-zh").forEach(z => z.classList.toggle("hidden", off));
+    setPref("kw.ezh", !off);
+    t.textContent = off ? "中文：关" : "中文：开";
+    return;
+  }
+  if (a === "essaypaper") {
+    if (!essayState) return;
+    return essayState.kind === "big" ? paperSheet(essayState.y) : smallSheet(essayState.y);
+  }
   if (a === "paper") return paperSheet(t.dataset.y);
   if (a === "zoom") return zoomImg(t.getAttribute("src"));
   if (a === "goslot") {
